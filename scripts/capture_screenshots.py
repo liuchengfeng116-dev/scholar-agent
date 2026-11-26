@@ -114,6 +114,19 @@ def main() -> None:
             out = OUT_DIR / f"{key}.png"
             page.screenshot(path=str(out))
             print("saved", out.relative_to(ROOT))
+
+        # 额外截取顶部「Prompt 审计台账」抽屉（用于技术文档展示 Prompt 审计记录）
+        audit_btn = page.get_by_role("button", name="Prompt 审计台账")
+        if audit_btn.count() > 0:
+            audit_btn.first.click()
+            page.wait_for_timeout(1500)
+            exp_icon = page.locator(".ant-table-row-expand-icon").first
+            if exp_icon.count() > 0:
+                exp_icon.click()
+                page.wait_for_timeout(600)
+            audit_out = OUT_DIR / "audit.png"
+            page.screenshot(path=str(audit_out))
+            print("saved", audit_out.relative_to(ROOT))
         browser.close()
 
 

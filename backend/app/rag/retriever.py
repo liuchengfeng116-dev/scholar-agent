@@ -103,8 +103,9 @@ def hybrid_search(
         return []
     chunk_map = {c.id: c for c in all_chunks}
 
-    bm25_hits = _bm25_search(all_chunks, query, top_k=top_k * 3)
-    dense_hits = _dense_search(query, user_id, target_pids, top_k=top_k * 3)
+    recall_k = max(top_k * 3, len(target_pids) * 6) if len(target_pids) > 1 else top_k * 3
+    bm25_hits = _bm25_search(all_chunks, query, top_k=recall_k)
+    dense_hits = _dense_search(query, user_id, target_pids, top_k=recall_k)
 
     # RRF 倒数秩融合
     rrf: dict[int, float] = {}
@@ -125,11 +126,28 @@ def hybrid_search(
 
     # 第三阶段：Cross-Encoder 语义重排（gte-rerank-v2），融合词法精确度与深层语义相关性
     rerank_map: dict[int, float] = {}
-    cand_limit = min(len(ranked_ids), max(top_k * 2 + 4, 18))
+    cand_limit = min(len(ranked_ids), max(top_k * 2 + 4, 20, len(target_pids) * 4))
     if cand_limit > 1:
-        cand_ids = ranked_ids[:cand_limit]
+        cand_ids: list[int] = []
+        if per_paper_balance and 1 < len(target_pids) <= 8:
+            per_paper_pool = max(3, cand_limit // len(target_pids))
+            by_p_rrf: dict[int, list[int]] = {pid: [] for pid in target_pids}
+            for cid in ranked_ids:
+                c = chunk_map.get(cid)
+                if c and c.paper_id in by_p_rrf:
+                    by_p_rrf[c.paper_id].append(cid)
+            for pid in target_pids:
+                for cid in by_p_rrf[pid][:per_paper_pool]:
+                    if cid not in cand_ids:
+                        cand_ids.append(cid)
+        for cid in ranked_ids:
+            if len(cand_ids) >= cand_limit:
+                break
+            if cid not in cand_ids:
+                cand_ids.append(cid)
+
         cand_docs = [chunk_map[cid].text for cid in cand_ids]
-        rerank_hits = llm.rerank(query, cand_docs, top_n=cand_limit)
+        rerank_hits = llm.rerank(query, cand_docs, top_n=len(cand_ids))
         if rerank_hits:
             max_rrf = max((rrf[cid] for cid in cand_ids), default=1.0) or 1.0
             for idx, r_score in rerank_hits:
@@ -141,7 +159,8 @@ def hybrid_search(
                 boost = 1.12 if (c and c.type == "meta") else (1.08 if (c and c.type == "table") else 1.0)
                 combined[cid] = (0.42 * (rrf[cid] / max_rrf) + 0.58 * rerank_map.get(cid, 0.0)) * boost
             cand_sorted = sorted(cand_ids, key=lambda cid: combined[cid], reverse=True)
-            ranked_ids = cand_sorted + ranked_ids[cand_limit:]
+            rest_ids = [cid for cid in ranked_ids if cid not in set(cand_sorted)]
+            ranked_ids = cand_sorted + rest_ids
 
     # 多篇文献对比场景：避免单本 541 页长书垄断所有名额，每篇保底至少 1-2 个最佳片段
     selected: list[int] = []

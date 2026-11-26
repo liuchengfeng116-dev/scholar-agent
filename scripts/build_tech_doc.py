@@ -99,22 +99,22 @@ def draw_arch_diagram(out_png: Path) -> None:
         94,
         10,
         "前端展现与交互层（React 18 + Vite + TypeScript + Ant Design 5 + PDF.js + ECharts + KaTeX + Mermaid）",
-        "文献库与去重弹窗  |  PDF.js 版式阅读 / [11] 双向跳转 / 双语同步滚动  |  SSE 流式问答与轨迹\n"
-        "引用含金量下钻与 Sickle 推荐  |  ECharts 引用图谱与综述  |  无幻觉写作与 AST 沙箱可视化",
+        "文献库与去重弹窗  |  PDF.js 版式阅读 / [11] 悬停预览与双向跳转 / 双语同步滚动  |  Token级 SSE 流式问答 & Prompt 审计台账\n"
+        "引用含金量下钻与 Sickle 推荐  |  20+ 论文 ECharts 邻接聚焦引用图谱  |  无幻觉写作与 CSV 转 TikZ/Mermaid/三维雷达图",
         fc="#DBEAFE",
         ec="#1D4ED8",
     )
 
-    box(3, 36, 29, 9.5, "FastAPI 网关与鉴权层", "REST + SSE 流式推送 / JWT 多用户隔离\nAPScheduler 定时调度 + 持久化 Task 队列", fc="#F1F5F9", ec="#334155")
-    box(34.5, 36, 32.5, 9.5, "Multi-Agent 中央编排器", "Task Planner 意图识别与多步规划\n工具空回动态重规划 + @tool 证据追踪", fc="#EDE9FE", ec="#6D28D9")
+    box(3, 36, 29, 9.5, "FastAPI 网关与容器化部署层", "REST + Token级 SSE / JWT 多用户隔离\nDocker 单端口 SPA 托管 + 定时调度", fc="#F1F5F9", ec="#334155")
+    box(34.5, 36, 32.5, 9.5, "Multi-Agent 中央编排器", "Task Planner 意图识别与多步子查询规划\n工具空回动态重规划 + @tool 证据追踪", fc="#EDE9FE", ec="#6D28D9")
     box(69.5, 36, 27.5, 9.5, "Memory 记忆与画像层", "短期 6 轮滑窗 + 超长滚动摘要压缩\n长期科研主题 / 事实 / 点赞偏好权重", fc="#FCE7F3", ec="#BE185D")
 
     agents = [
         (3, "Parser Agent", "版面/OCR/公式\n三模参考文献/去重"),
-        (22.2, "Retriever Agent", "BM25+向量+RRF\n多文均衡召回"),
+        (22.2, "Retriever Agent", "BM25+向量+RRF\ngte-rerank-v2重排"),
         (41.4, "Scout Agent", "含金量评分筛选\nSickle / GitHub加权"),
-        (60.6, "Graph Agent", "NetworkX PageRank\n综述/FutureWork去伪"),
-        (79.8, "Writer Agent", "Crossref实名校验\nAST沙箱三维雷达图"),
+        (60.6, "Graph Agent", "20+文PageRank\n综述/FutureWork去伪"),
+        (79.8, "Writer Agent", "Crossref实名校验\nTikZ/Mermaid/雷达图"),
     ]
     for x, name, sub in agents:
         box(x, 20.5, 17.2, 11.5, name, sub, fc="#ECFDF5", ec="#059669")
@@ -124,9 +124,9 @@ def draw_arch_diagram(out_png: Path) -> None:
         3.5,
         45.5,
         12.5,
-        "抗幻觉与安全防护层（Critic + Guardrails + Sandbox）",
-        "物理锚点 (page, bbox) 强制绑定  |  正则数值硬比对\n"
-        "Critic 逐句可信度审查  |  无证据拒答 & AST 语法树审计",
+        "抗幻觉、安全护栏与可审计层（Critic + Guardrails + Audit）",
+        "物理锚点 (page, bbox) 强制绑定  |  正则数值硬比对 & 缺失拒答\n"
+        "Critic 逐句可信度审查  |  AST 沙箱审计 & 全链路 Prompt 台账",
         fc="#FEF3C7",
         ec="#D97706",
     )
@@ -136,7 +136,7 @@ def draw_arch_diagram(out_png: Path) -> None:
         45.5,
         12.5,
         "通义千问异构模型簇 & 混合存储底座",
-        "qwen-plus / qwen-max / qwen-flash / qwen3-vl-plus / text-embedding-v3\n"
+        "qwen-plus / max / flash / vl-plus / embedding-v3 / gte-rerank-v2\n"
         "SQLite WAL + Chroma HNSW + Rank-BM25 + arXiv/S2/OpenAlex/Crossref",
         fc="#E0F2FE",
         ec="#0284C7",

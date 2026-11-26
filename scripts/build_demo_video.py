@@ -79,10 +79,10 @@ SEGMENTS: list[SegmentSpec] = [
         idx=2,
         act_num=1,
         act_title="第一幕 · 项目介绍与全栈架构亮点",
-        title="解决科研文献过载与大模型幻觉痛点",
-        narration="针对海量文献过载、跨语言阅读困难以及通用大模型严重的幻觉痛点，本系统突破简单 API 套壳模式，构建了白盒化可溯源的科研多智能体工作台。",
-        cursor_a=(420, 32),
-        cursor_b=(1550, 32),
+        title="白盒可溯源架构与全链路 Prompt 审计台账",
+        narration="针对文献过载与大模型幻觉痛点，系统构建了白盒化科研多智能体工作台，内置全链路 Prompt 审计台账与异构模型路由观测面板，并支持 Docker 一键容器化复现部署。",
+        cursor_a=(1690, 26),
+        cursor_b=(1320, 320),
         box_a=(240, 6, 1660, 54),
         box_b=(255, 72, 1640, 120),
     ),
@@ -91,7 +91,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=1,
         act_title="第一幕 · 项目介绍与全栈架构亮点",
         title="六大核心 Agent 能力与分层架构",
-        narration="底层架构深度集成了 Task Planning 任务规划、短长期混合记忆、11 项受控工具调用、多智能体协同，以及像素级源头溯源与安全护栏。",
+        narration="底层深度集成了 Task Planning 动态规划、双层混合记忆、11 项受控工具调用、BM25 加向量与 gte-rerank-v2 三级重排检索，以及像素级溯源与安全护栏。",
         cursor_a=(960, 520),
         cursor_b=(1180, 560),
         box_a=(280, 110, 1560, 860),
@@ -114,8 +114,8 @@ SEGMENTS: list[SegmentSpec] = [
         idx=5,
         act_num=2,
         act_title="第二幕 · 模块一：语义去重、版本比对与多模态解析",
-        title="多排版风格真实文献库与百页教材",
-        narration="首先是模块一：文献管理与多模态解析。知识库已导入 IEEE、ACM、Springer、Nature 等多种排版风格论文，以及 Transformer 最新 v7 版和 541 页深度学习教材。",
+        title="26 篇多排版真实文献库与 541 页长篇教材",
+        narration="首先是模块一：文献管理与多模态解析。知识库已导入 26 篇真实文献，涵盖 IEEE、ACM、Springer、Nature 等多排版论文、Transformer 谱系及 541 页深度学习教材。",
         cursor_a=(680, 420),
         cursor_b=(820, 680),
         box_a=(255, 270, 1640, 680),
@@ -203,8 +203,8 @@ SEGMENTS: list[SegmentSpec] = [
         idx=13,
         act_num=3,
         act_title="第三幕 · 模块二：抗幻觉知识问答、像素级溯源与多文推理",
-        title="白盒化 Multi-Agent 协同执行轨迹面板",
-        narration="右侧执行轨迹面板将内部推理全过程白盒化：先加载短长期记忆，由 Task Planner 拆解子查询，再通过 Function Calling 调用混合检索，最后由 Critic 核查事实一致性。",
+        title="Token 级流式渲染与白盒化 Multi-Agent 执行轨迹",
+        narration="对话支持 Token 级 SSE 实时流式输出，右侧面板白盒呈现推理全过程：加载双层记忆、Planner 拆解子查询、调用 BM25 加向量与 gte-rerank-v2 重排检索，最后经 Critic 逐句核验。",
         cursor_a=(1660, 260),
         cursor_b=(1660, 560),
         box_a=(1450, 70, 455, 960),
@@ -348,8 +348,8 @@ SEGMENTS: list[SegmentSpec] = [
         idx=26,
         act_num=5,
         act_title="第五幕 · 模块四与模块五：引用含金量下钻与引用拓扑图谱",
-        title="模块五：局域引用拓扑图谱构建与 PageRank 基石论文挖掘",
-        narration="切换到模块五：引用图谱与综述。系统自动解析批量文献间的引用关系，构建力导向引用拓扑图，利用 PageRank 与中心性算法挖掘出金色基石论文与蓝色衍生论文。",
+        title="模块五：21 篇论文大规模引用拓扑图谱与基石节点挖掘",
+        narration="切换到模块五：引用图谱与综述。系统从 21 篇论文中自动解析出 77 条有向引用边，利用 PageRank 与中心性挖掘出 6 篇金色基石论文、10 篇桥梁枢纽与 5 篇衍生论文，支持悬停邻接聚焦。",
         cursor_a=(55, 260),
         cursor_b=(560, 480),
         box_a=(120, 125, 1010, 860),
@@ -404,10 +404,10 @@ SEGMENTS: list[SegmentSpec] = [
         idx=31,
         act_num=6,
         act_title="第六幕 · 模块六：无幻觉写作框架、架构图与三维雷达图",
-        title="AST 安全沙箱三维多层雷达图、双语图注与三线表",
-        narration="在数据可视化模块，上传实验 CSV 数据后，后端受限 AST 安全沙箱一键渲染出精美的多模型三维雷达图，并基于真实统计结果自动撰写中英双语图注与可复制的 LaTeX 三线表。",
+        title="三维多层雷达图、双语图注与 CSV 转 TikZ / Mermaid",
+        narration="在数据可视化模块，上传 CSV 数据后，AST 安全沙箱一键渲染出多模型三维雷达图与中英双语图注，并同步转化为 LaTeX 三线表、TikZ PGFPlots 与 Mermaid 矢量图表源码。",
         cursor_a=(480, 82),
-        cursor_b=(1380, 520),
+        cursor_b=(1380, 740),
         box_a=(880, 210, 1000, 520),
         box_b=(880, 540, 1000, 450),
     ),
@@ -485,12 +485,15 @@ def split_clauses(text: str, speech_dur: float) -> list[tuple[str, float, float]
 
 
 async def _synthesize_tts_segments() -> None:
-    """并发调用 edge-tts 为 32 个分镜生成原始语音 MP3。"""
+    """并发调用 edge-tts 为 32 个分镜生成原始语音 MP3（按文案哈希缓存，防止改词后音画不同步）。"""
+    import hashlib
+
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     sem = asyncio.Semaphore(4)
 
     async def _synth_one(seg: SegmentSpec) -> None:
-        mp3 = AUDIO_DIR / f"seg_{seg.idx:02d}.mp3"
+        digest = hashlib.sha1(seg.narration.encode("utf-8")).hexdigest()[:8]
+        mp3 = AUDIO_DIR / f"seg_{seg.idx:02d}_{digest}.mp3"
         seg.audio_path = mp3
         if not mp3.exists() or mp3.stat().st_size < 1000:
             async with sem:
@@ -788,17 +791,19 @@ def capture_all_ui_shots(username: str, password: str) -> None:
         if sel_box.count() > 0:
             sel_box.click()
             page.wait_for_timeout(400)
-            page.evaluate(
-                """() => {
-                    const holder = document.querySelector('.rc-virtual-list-holder');
-                    if (holder) holder.scrollTop = holder.scrollHeight;
-                }"""
-            )
-            page.wait_for_timeout(300)
-            opt_att = page.locator(".ant-select-item-option", has_text="Attention Is All You Need").first
-            if opt_att.count() > 0:
-                opt_att.click()
-                page.wait_for_timeout(500)
+            for _ in range(6):
+                opt_att = page.locator(".ant-select-item-option", has_text="Attention Is All You Need")
+                if opt_att.count() > 0:
+                    opt_att.first.click()
+                    page.wait_for_timeout(500)
+                    break
+                page.evaluate(
+                    """() => {
+                        const holder = document.querySelector('.rc-virtual-list-holder');
+                        if (holder) holder.scrollTop += 320;
+                    }"""
+                )
+                page.wait_for_timeout(200)
         snap(page, 24, "a")
         eval_btn = page.get_by_role("button", name=re.compile("评估含金量"))
         if eval_btn.count() > 0:
@@ -880,7 +885,11 @@ def capture_all_ui_shots(username: str, password: str) -> None:
             btn_chart.first.click()
             try:
                 page.get_by_text("安全沙箱渲染结果").wait_for(timeout=45000)
-                page.wait_for_timeout(1500)
+                page.wait_for_timeout(1200)
+                tikz_tab = page.locator(".ant-tabs-tab", has_text="TikZ / PGFPlots")
+                if tikz_tab.count() > 0:
+                    tikz_tab.first.click()
+                    page.wait_for_timeout(600)
             except PlaywrightTimeoutError:
                 page.wait_for_timeout(3000)
         snap(page, 31, "b")
@@ -902,6 +911,17 @@ def capture_all_ui_shots(username: str, password: str) -> None:
                 page.wait_for_timeout(3000)
         snap(page, 32, "a")
         snap(page, 32, "b")
+
+        # 此时后台已有丰富真实调用记录，回填捕获顶部「Prompt 审计台账」抽屉作为 Seg 02_b 画面
+        audit_btn = page.get_by_role("button", name="Prompt 审计台账")
+        if audit_btn.count() > 0:
+            audit_btn.first.click()
+            page.wait_for_timeout(1200)
+            exp_icon = page.locator(".ant-table-row-expand-icon").first
+            if exp_icon.count() > 0:
+                exp_icon.click()
+                page.wait_for_timeout(500)
+            snap(page, 2, "b")
 
         browser.close()
 
@@ -962,15 +982,15 @@ def make_finale_overlay_image(base_img: Image.Image, fonts: dict[str, ImageFont.
     draw.text((240, 222), "传智杯 · AI 大模型创新应用挑战赛  |  智领科研 · 意图驱动全流程科研助手", font=fonts["hero_lg"], fill=(125, 211, 252, 255))
 
     cards = [
-        ("六大核心 Agent 能力", "Task Planning 多步规划 · 短长期混合 Memory · 11 项受控 Function Calling · Multi-Agent 协同 · 像素级 Source Tracing · Guardrails 护栏"),
-        ("模块一 & 模块三：多模态解析与双语精读", "5-gram MinHash + 向量语义查重与版本比对 · 双栏/扫描件 OCR/541 页书籍流式解析 · 原生 PDF.js 双向引用跳转与中英同步滚动"),
-        ("模块二：抗幻觉问答与多文联合推理", "章节前缀 + BM25 + 稠密向量混合检索 · 跨文献均衡采样对比 · Critic 逐句核查 · 11/11 (100%) 官方基准评测准确率"),
-        ("模块四 ~ 模块六：检索推荐、引用图谱与写作 Copilot", "Sickle arXiv 追踪与 GitHub 开源易复现加权 · 应付式引用剔除 · PageRank 基石论文挖掘与前沿去伪 · Crossref 实名校验写作与 3D 雷达图沙箱"),
+        ("六大核心 Agent 能力与可审计底座", "Task Planning 动态规划 · Token 级 SSE 流式 · 11 项受控工具调用 · 全链路 Prompt 审计台账 · Docker 一键复现"),
+        ("模块一 & 模块三：26 篇多模态语料与双语精读", "MinHash + 向量语义查重与 v1/v7 差异总结 · 扫描件 OCR / 541 页教材解析 · [11] 悬停预览双向跳转与双语 HTML 导出"),
+        ("模块二：三级神经重排与抗幻觉多文推理", "BM25 + 稠密向量 + gte-rerank-v2 重排 · 多文配额均衡采样 · Critic 逐句核查 · 11/11 (100%) 基准评测准确率"),
+        ("模块四 ~ 模块六：21 篇引用图谱与可视化 Copilot", "Sickle 追踪与 GitHub 开源加权 · 21 篇 77 边 PageRank 基石挖掘与前沿去伪 · 实名校验写作与 CSV 转 TikZ/Mermaid/3D 雷达图"),
     ]
     y = 295
     for head, body in cards:
         draw.rounded_rectangle((240, y, W - 240, y + 118), radius=14, fill=(30, 48, 86, 235), outline=(96, 165, 250, 200), width=2)
-        draw.text((270, y + 18), f"✦  {head}", font=fonts["hero_lg"], fill=(250, 204, 21, 255))
+        draw.text((270, y + 18), f"◆  {head}", font=fonts["hero_lg"], fill=(250, 204, 21, 255))
         draw.text((270, y + 64), body, font=fonts["hero_md"], fill=(226, 232, 240, 255))
         y += 136
 

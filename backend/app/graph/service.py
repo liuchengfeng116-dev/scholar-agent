@@ -126,11 +126,15 @@ def build_citation_graph(
         p_rank = round(raw_pr, 4)
         b_cent = round(btw.get(p.id, 0.0), 4)
 
-        min_keystone_ind = max(2, len(papers) // 6) if len(papers) >= 12 else 2
-        if ind >= min_keystone_ind or (ind >= 1 and raw_pr + 1e-9 >= pr_cutoff):
+        if len(papers) >= 12:
+            is_keystone = ind >= 3 and raw_pr + 1e-9 >= pr_cutoff
+        else:
+            is_keystone = ind >= 2 or (ind >= 1 and raw_pr + 1e-9 >= pr_cutoff)
+
+        if is_keystone:
             role = "keystone"
             keystone_ids.append(p.id)
-        elif b_cent > 0.03 or (ind >= 1 and outd >= 1):
+        elif b_cent > 0.03 or (ind >= 1 and outd >= 1) or ind >= 1:
             role = "bridge"
         elif outd >= 1 and ind == 0:
             role = "derivative"

@@ -17,24 +17,24 @@
 
 ```mermaid
 flowchart TB
-  subgraph FE["前端 React 18 + Vite + TypeScript + Ant Design 5"]
+  subgraph FE["前端 React 18 + Vite + TypeScript + Ant Design 5 (ErrorBoundary 隔离)"]
     M1["模块一：文献库 & 语义去重对比弹窗 & 结构化抽屉"]
-    M3["模块三：PDF.js 原生阅读器 + 标题树 + [11]双向跳转 + 中英同步滚动"]
-    M2["模块二：SSE 流式问答 + [E#]可点击位置锚点 + Agent 执行轨迹面板"]
+    M3["模块三：PDF.js 原生阅读器 + 标题树 + [11]悬停预览与双向跳转 + 双语HTML/MD导出"]
+    M2["模块二：Token级 SSE 流式问答 + [E#]像素级锚点 + Agent 轨迹 & Prompt 审计台账"]
     M4["模块四：引用含金量筛选下钻 + Sickle arXiv 追踪 + GitHub代码优先推荐"]
-    M5["模块五：ECharts 引用拓扑网络 + 基石/衍生节点 + 综述 & Future Work去伪"]
-    M6["模块六：无幻觉写作框架 + TikZ/Graphviz/Mermaid/Matplotlib + 三维雷达图"]
+    M5["模块五：20+论文 ECharts 邻接聚焦拓扑图 + 基石/桥梁/衍生节点 + 综述 & Future Work去伪"]
+    M6["模块六：无幻觉写作框架 + TikZ/Graphviz/Mermaid/Matplotlib + CSV转TikZ/Mermaid/三维雷达图"]
   end
 
-  FE -- "REST + SSE 实时轨迹流" --> GW["FastAPI 网关 (JWT 多用户隔离)"]
+  FE -- "REST + Token级 SSE 流" --> GW["FastAPI 网关 (JWT 多用户隔离 + 单端口 SPA 托管)"]
   GW --> ORCH["Multi-Agent Orchestrator"]
   ORCH --> MEM["Memory 层<br/>短期滚动摘要 + 长期兴趣画像"]
   ORCH --> PLAN["Task Planner<br/>意图识别 · 多步拆解 · 动态重规划"]
   PLAN --> TOOLS["Function Calling 专职 Agent 工具集<br/>Parser / Retriever / Scout / Graph / Writer"]
-  TOOLS --> CRITIC["Critic Agent + Guardrails<br/>逐句事实核查 · 数值硬比对 · 缺失证据拒答"]
+  TOOLS --> CRITIC["Critic Agent + Guardrails + Prompt Audit<br/>逐句事实核查 · 数值硬比对 · 全链路 Token/Prompt 审计"]
   TOOLS --> SANDBOX["AST 静态审计 + 进程隔离 Python 绘图沙箱"]
   TOOLS --> EXT["外部学术接口：arXiv / Sickle OAI-PMH / Semantic Scholar / OpenAlex / Crossref"]
-  GW --> DB[("SQLite WAL + Chroma 向量库 + BM25 词法索引")]
+  GW --> DB[("SQLite WAL + Chroma 向量库 + BM25 + gte-rerank-v2 语义重排")]
 ```
 
 ---
@@ -44,11 +44,11 @@ flowchart TB
 | 命题模块 / 赛题要求 | 实现方式与核心特性 | 对应代码模块 |
 |---|---|---|
 | **模块一：PDF 管理与细粒度解析** | 单篇/批量上传、CRUD；**MinHash 5-gram + Embedding 余弦语义去重**（不依赖文件名，自动识别 v1/v7 版本新旧并给出保留/覆盖建议，LLM 自动总结两版修订差异）；区分矢量 PDF、无文本层**扫描件 OCR**（并发视觉模型还原公式/表格）、**541 页超长教材**（分批流式解析 + 显式 GC 内存控制）；结构化抽取标题、作者与机构、摘要、1–3 级标题树、表格、图片、LaTeX 公式、参考文献与附录 | `backend/app/dedup/`<br/>`backend/app/parsing/`<br/>`LibraryView.tsx` |
-| **模块二：抗幻觉知识问答 (RAG & 多文推理)** | 章节与块结构感知切块（表格/公式保持完整）；**BM25 词法 + Chroma 稠密向量 + RRF 倒数秩融合 + 多文均衡召回**；回答强制携带 `[E#]` 原文锚点（含 `paper_id, page, bbox`），点击直接跳页高亮；**Critic Agent** 逐句可信度校验 + 数值硬核对 + 无证据强制拒答；支持 BERT vs Transformer、GPT-1/2/3 参数量、Post-LN vs Pre-LN、Context Window 跨文献联合推理 | `backend/app/rag/`<br/>`backend/app/agents/`<br/>`AgentChatView.tsx` |
-| **模块三：版式感知阅读与双向联动翻译** | 原生集成 **PDF.js** 渲染单双栏/公式/表格；左侧 1–3 级标题树点击跳页；正文引用标记 `[11]` ↔ References 条目**双向无损跳转**；支持划词/悬停翻译、整篇翻译（**代码与 LaTeX 公式保留英文**）、Markdown/HTML 导出，以及左右双栏**自动同步滚动**对比阅读 | `backend/app/api/reader.py`<br/>`ReaderView.tsx` |
+| **模块二：抗幻觉知识问答 (RAG & 多文推理)** | 章节与块结构感知切块（表格/公式保持完整）；**BM25 词法 + Chroma 稠密向量 + RRF 融合 + `gte-rerank-v2` Cross-Encoder 语义重排 + 多文均衡召回**；支持 **Token 级 SSE 实时流式输出** 与全链路 **Prompt 审计台账**；回答强制携带 `[E#]` 原文锚点（含 `paper_id, page, bbox`），点击直接跳页高亮；**Critic Agent** 逐句可信度校验 + 数值硬核对 + 无证据强制拒答 | `backend/app/rag/`<br/>`backend/app/agents/`<br/>`AgentChatView.tsx` |
+| **模块三：版式感知阅读与双向联动翻译** | 原生集成 **PDF.js** 渲染单双栏/公式/表格；左侧 1–3 级标题树点击跳页；正文引用标记 `[11]` **悬停气泡预览** ↔ References 条目**双向无损跳转**；支持划词/悬停翻译、整篇翻译（**代码与 LaTeX 公式保留英文**）、**Markdown 与双语排版 HTML（含 KaTeX）双格式导出**，以及左右双栏**自动同步滚动**对比阅读 | `backend/app/api/reader.py`<br/>`ReaderView.tsx` |
 | **模块四：论文自动检索、追踪与智能推荐** | 输入论文名或从参考文献一键下钻抓取入库；独创**「引用含金量」评分模型**（融合正文引用语境实质性判定、引用频次、顶会权重与被引数），**自动剔除应付式背景罗列引用**；集成 **Sickle (OAI-PMH)** 定期追踪 arXiv，结合本地文献库向量相关性、**开源 GitHub 代码易复现加权**、点赞/踩实时画像更新与**多用户协同过滤**生成推荐 | `backend/app/scout/`<br/>`ScoutView.tsx` |
-| **模块五：局域引用图谱与学术综述** | 批量文献自动匹配 DOI / arXiv ID / 模糊标题构建有向引用图；运用 **NetworkX PageRank、入度/出度、介数中心性、贪心模块度社区发现** 挖掘「**基石论文**」「桥梁枢纽」与「**边缘衍生论文**」；前端 **ECharts** 力导向交互渲染；基于图谱生成带 `[P#]` 出处的领域综述；提取多篇 Future Work 结合时间线与最新进展**自动排除已被解决的旧 idea** | `backend/app/graph/`<br/>`GraphView.tsx` |
-| **模块六：学术写作辅助与可视化 Copilot** | 输入 Idea 自动生成 Abstract / Introduction / Related Work / Method 框架，所有 References 经 **Crossref + Semantic Scholar + arXiv 实名校验确保 100% 真实无幻觉**；生成 **Mermaid / TikZ / Graphviz / Matplotlib** 架构拓扑图脚本并实时预览；上传 CSV 在 **AST 安全沙箱**中生成**学术表格 / 折线图 / 柱状图 / 三维雷达图**并自动提炼中英双语 **Figure Caption**；支持中文摘要/全文一键译为 IEEE/NeurIPS 规范英文 | `backend/app/copilot/`<br/>`CopilotView.tsx` |
+| **模块五：局域引用图谱与学术综述** | 支持 **20+ 篇大规模局域文献**自动匹配 DOI / arXiv ID / 标题构建有向引用图；运用 **NetworkX PageRank、入度/出度、介数中心性、贪心模块度社区发现** 挖掘「**基石论文**」「桥梁枢纽」与「**边缘衍生论文**」；前端 **ECharts** 邻接聚焦高亮、角色筛选与节点详情一键精读；基于图谱生成带 `[P#]` 出处的领域综述；提取多篇 Future Work 结合时间线与最新进展**自动排除已被解决的旧 idea** | `backend/app/graph/`<br/>`GraphView.tsx` |
+| **模块六：学术写作辅助与可视化 Copilot** | 输入 Idea 自动生成 Abstract / Introduction / Related Work / Method 框架，所有 References 经 **Crossref + Semantic Scholar + arXiv 实名校验确保 100% 真实无幻觉**；生成 **Mermaid / TikZ / Graphviz / Matplotlib** 架构拓扑图脚本并实时预览；上传 CSV 在 **AST 安全沙箱**中生成**学术表格 / 折线图 / 柱状图 / 三维雷达图**，同步转化为 **LaTeX TikZ (`pgfplots`) 与 Mermaid (`xychart-beta`) 矢量脚本**，并自动提炼中英双语 **Figure Caption**；支持中文摘要/全文一键译为 IEEE/NeurIPS 规范英文 | `backend/app/copilot/`<br/>`CopilotView.tsx` |
 
 ---
 
@@ -57,10 +57,10 @@ flowchart TB
 系统预置并通过了赛题第 3 节规定的全部验证用例：
 1. **3.1 内容去重与版本演进 (`1706.03762v7.pdf` vs `1706.03762v1.pdf`)**：库中预置最新版 `v7`；在界面上传 `data/official_pdf/1706.03762v1.pdf`（即使改名上传），系统基于正文语义检出高度重合（语义相似度 >95%），主动弹窗提示「库中已有更新版本 v7（2 Aug 2023），建议保留现有版本」，并自动列出两版修订差异（如英法 BLEU 由 41.0 修订为 41.8、新增 Google 版权归属声明与作者贡献脚注等）。
 2. **3.2 多模态与长文档解析**：
-   - 标准矢量双栏 PDF：`1706.03762v1.pdf` / `v7.pdf`（精细提取标题、8 位作者与 3 所机构、22 个 1–3 级章节、4 张表格、架构图、LaTeX 公式、40 条参考文献与视觉附录）。
+   - 标准矢量双栏 PDF：`1706.03762v1.pdf` / `v7.pdf`（精细提取标题、8 位作者与 3 所机构、25 个 1–3 级章节、4 张表格、6 幅架构图、19 个 LaTeX 公式、40 条参考文献与视觉附录）。
    - 图像扫描版 PDF：`1706.03762v1_img.pdf`（无原生文本层，自动切换视觉多模态 OCR 并发识别，完整还原标题、双栏正文、公式与结构）。
-   - 超长篇幅书籍：`UnderstandingDeepLearning_02_09_26_C.pdf`（共 **541 页**，分批流式解析 + 181 节目录树 + 内存平稳控制，约 55 秒完成全书切块与向量索引构建）。
-3. **3.3 多领域多排版风格泛化 (`data/official_pdf/real_corpus/`)**：全部采用 arXiv 与 OpenAI 官方公开发布的真实论文 PDF，包含 **BERT**（`1810.04805`）、**GPT-1 / GPT-2 / GPT-3**（`2005.14165`）、**Pre-LN**（`2002.04745`），以及 **IEEE TPAMI（SegNet）**、**ACM KDD（XGBoost）**、**Springer LNCS / MICCAI（U-Net）**、**Nature 收录论文 Pangu-Weather（预印本）** 四类国际期刊与顶会排版风格，全面支撑跨文献联合推理与真实引用图谱构建。
+   - 超长篇幅书籍：`UnderstandingDeepLearning_02_09_26_C.pdf`（共 **541 页**，分批流式解析 + 224 节目录树 + 981 个数学公式 + 内存平稳控制，约 59 秒完成全书切块与向量索引构建）。
+3. **3.3 20+ 篇大规模引用图谱与多排版风格泛化 (`data/official_pdf/real_corpus/`)**：全部采用 arXiv 与 OpenAI 官方公开发布的 **24 篇真实学术论文 PDF**（配合官方 `v7` 与 541 页教材共 **26 篇就绪文献**），涵盖从注意力与残差基石（Bahdanau Attention、Adam、ResNet、LayerNorm、Transformer）到预训练、高效微调、检索增强与智能体推理（BERT、GPT-1/2/3、Pre-LN、Transformer-XL、RoBERTa、DistilBERT、BART、DPR、RAG、ViT、RoFormer、LoRA、Chain-of-Thought、ReAct）的 **21 篇同领域引用拓扑网络**，以及 **IEEE TPAMI（SegNet）**、**ACM KDD（XGBoost）**、**Springer LNCS / MICCAI（U-Net）**、**Nature 收录论文 Pangu-Weather** 四类期刊与顶会排版风格。
 
 ---
 
@@ -114,12 +114,19 @@ cd frontend && npm install && cd ..
 
 ---
 
-## 六、在线演示与评审专用测试账号
+## 六、在线演示、Docker 一键容器化部署与评审测试账号
 
 - **评审专用测试账号**（首次启动自动初始化，免注册直接登录）：
   - 用户名：`reviewer`
   - 密码：`Scholar-Review-2026`（生产环境可通过 `.env` 中 `REVIEWER_PASSWORD` 配置）
-- **Linux 云服务器一键部署**：提供 `deploy/deploy.sh`、`deploy/nginx.conf` 与 `deploy/scholar-agent.service`，在 Ubuntu 22.04+ 服务器上执行 `sudo bash deploy/deploy.sh` 即可完成 Nginx 反代与 systemd 常驻守护。
+- **Docker + Docker-Compose 一键可复现部署（推荐）**：
+  ```bash
+  cp .env.example .env
+  # 编辑 .env 填入 DASHSCOPE_API_KEY 与 REVIEWER_PASSWORD
+  docker compose up -d --build
+  # 容器内单端口同源提供前端 SPA 与 /api 服务：访问 http://localhost:8000
+  ```
+- **Linux 云服务器裸机一键部署**：提供 `deploy/deploy.sh`、`deploy/nginx.conf` 与 `deploy/scholar-agent.service`，在 Ubuntu 22.04+ 服务器上执行 `sudo bash deploy/deploy.sh` 即可完成 Nginx 反代与 systemd 常驻守护。
 
 ---
 
