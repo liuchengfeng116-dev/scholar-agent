@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     vlm_model: str = "qwen3-vl-plus"
     ocr_model: str = "qwen-vl-ocr"
     embedding_model: str = "text-embedding-v3"
-    rerank_model: str = "gte-rerank"
+    rerank_model: str = "gte-rerank-v2"
 
     # 外部学术服务
     semantic_scholar_api_key: str = ""

@@ -94,7 +94,10 @@ export const CopilotView: React.FC<Props> = ({ papers }) => {
     caption_zh: string
     insights: string[]
     latex_table: string
+    tikz_code?: string
+    mermaid_code?: string
   } | null>(null)
+  const [csvMermaidSvg, setCsvMermaidSvg] = useState('')
 
   // 4. 学术中译英
   const [zhText, setZhText] = useState('')
@@ -113,6 +116,17 @@ export const CopilotView: React.FC<Props> = ({ papers }) => {
       .then(({ svg }) => setMermaidSvg(svg))
       .catch(() => setMermaidSvg(''))
   }, [diagRes])
+
+  useEffect(() => {
+    if (!chartRes?.mermaid_code) {
+      setCsvMermaidSvg('')
+      return
+    }
+    mermaid
+      .render(`csv_mmd_${Date.now()}`, chartRes.mermaid_code)
+      .then(({ svg }) => setCsvMermaidSvg(svg))
+      .catch(() => setCsvMermaidSvg(''))
+  }, [chartRes?.mermaid_code])
 
   const runOutline = async () => {
     if (!idea.trim()) return
@@ -429,17 +443,73 @@ export const CopilotView: React.FC<Props> = ({ papers }) => {
                           </ul>
                         </div>
                       )}
-                      <div>
-                        <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-                          <Text strong>LaTeX Booktabs 表格源码：</Text>
-                          <Button size="small" icon={<CopyOutlined />} onClick={() => copyText(chartRes.latex_table)}>
-                            复制 LaTeX
-                          </Button>
-                        </Space>
-                        <pre style={{ fontSize: 11, background: '#f1f5f9', padding: 8, borderRadius: 6, overflow: 'auto', marginTop: 4 }}>
-                          {chartRes.latex_table}
-                        </pre>
-                      </div>
+                      <Tabs
+                        size="small"
+                        items={[
+                          {
+                            key: 'latex',
+                            label: 'LaTeX 三线表',
+                            children: (
+                              <div>
+                                <Button size="small" icon={<CopyOutlined />} onClick={() => copyText(chartRes.latex_table)}>
+                                  复制 LaTeX 表格
+                                </Button>
+                                <pre style={{ fontSize: 11, background: '#f1f5f9', padding: 8, borderRadius: 6, overflow: 'auto', marginTop: 6, maxHeight: 200 }}>
+                                  {chartRes.latex_table}
+                                </pre>
+                              </div>
+                            ),
+                          },
+                          {
+                            key: 'tikz',
+                            label: 'TikZ / PGFPlots 脚本',
+                            children: (
+                              <div>
+                                <Button size="small" icon={<CopyOutlined />} onClick={() => copyText(chartRes.tikz_code || '')}>
+                                  复制 TikZ 脚本
+                                </Button>
+                                <pre style={{ fontSize: 11, background: '#f1f5f9', padding: 8, borderRadius: 6, overflow: 'auto', marginTop: 6, maxHeight: 200 }}>
+                                  {chartRes.tikz_code || ''}
+                                </pre>
+                              </div>
+                            ),
+                          },
+                          {
+                            key: 'mermaid',
+                            label: 'Mermaid 矢量图表',
+                            children: (
+                              <div>
+                                <Button size="small" icon={<CopyOutlined />} onClick={() => copyText(chartRes.mermaid_code || '')}>
+                                  复制 Mermaid 源码
+                                </Button>
+                                {csvMermaidSvg && (
+                                  <div
+                                    style={{ marginTop: 8, padding: 8, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, overflow: 'auto' }}
+                                    dangerouslySetInnerHTML={{ __html: csvMermaidSvg }}
+                                  />
+                                )}
+                                <pre style={{ fontSize: 11, background: '#f1f5f9', padding: 8, borderRadius: 6, overflow: 'auto', marginTop: 6, maxHeight: 150 }}>
+                                  {chartRes.mermaid_code || ''}
+                                </pre>
+                              </div>
+                            ),
+                          },
+                          {
+                            key: 'py',
+                            label: 'Python 沙箱脚本',
+                            children: (
+                              <div>
+                                <Button size="small" icon={<CopyOutlined />} onClick={() => copyText(chartRes.code)}>
+                                  复制 Python 脚本
+                                </Button>
+                                <pre style={{ fontSize: 11, background: '#f1f5f9', padding: 8, borderRadius: 6, overflow: 'auto', marginTop: 6, maxHeight: 200 }}>
+                                  {chartRes.code}
+                                </pre>
+                              </div>
+                            ),
+                          },
+                        ]}
+                      />
                     </Space>
                   </Card>
                 </div>

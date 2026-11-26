@@ -253,12 +253,11 @@ export const ReaderView: React.FC<Props> = ({
           if (!m) return <span key={idx}>{part}</span>
           const refIdx = Number(m[1])
           const targetRef = references.find((r) => r.idx === refIdx)
-          return (
+          const tagNode = (
             <Tag
               key={idx}
               color="geekblue"
               style={{ cursor: targetRef ? 'pointer' : 'default', margin: '0 2px' }}
-              title={targetRef ? `点击跳转至参考文献 [${refIdx}]: ${targetRef.title}` : part}
               onClick={() => {
                 if (targetRef) {
                   setActiveRightTab('citations')
@@ -269,6 +268,24 @@ export const ReaderView: React.FC<Props> = ({
             >
               {part}
             </Tag>
+          )
+          if (!targetRef) return tagNode
+          return (
+            <Popover
+              key={idx}
+              title={`参考文献 [${refIdx}] 悬停预览`}
+              content={
+                <div style={{ maxWidth: 360, fontSize: 12 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{targetRef.title || targetRef.raw_text}</div>
+                  {targetRef.authors && <div style={{ color: '#475569' }}>{targetRef.authors} ({targetRef.year || '?'})</div>}
+                  <div style={{ marginTop: 6, color: '#1e3a8a' }}>
+                    正文共引用 {(targetRef.cite_contexts || []).length} 次 · 点击标签直达文末条目
+                  </div>
+                </div>
+              }
+            >
+              {tagNode}
+            </Popover>
           )
         })}
       </div>
@@ -376,13 +393,22 @@ export const ReaderView: React.FC<Props> = ({
               整篇翻译（保留公式/代码）
             </Button>
             {paperId && (
-              <Button
-                icon={<DownloadOutlined />}
-                href={`/api/papers/${paperId}/translation/export?fmt=md&token=${encodeURIComponent(getToken())}`}
-                target="_blank"
-              >
-                导出译文 MD
-              </Button>
+              <>
+                <Button
+                  icon={<DownloadOutlined />}
+                  href={`/api/papers/${paperId}/translation/export?fmt=md&token=${encodeURIComponent(getToken())}`}
+                  target="_blank"
+                >
+                  导出译文 MD
+                </Button>
+                <Button
+                  icon={<DownloadOutlined />}
+                  href={`/api/papers/${paperId}/translation/export?fmt=html&token=${encodeURIComponent(getToken())}`}
+                  target="_blank"
+                >
+                  导出双语 HTML
+                </Button>
+              </>
             )}
           </Space>
         </Space>

@@ -56,6 +56,7 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
   const [memories, setMemories] = useState<Array<{ id: number; kind: string; content: string; weight: number }>>([])
   const [query, setQuery] = useState('')
   const [sending, setSending] = useState(false)
+  const [streamingAnswer, setStreamingAnswer] = useState('')
   const msgBoxRef = useRef<HTMLDivElement | null>(null)
   const prevLenRef = useRef<number>(0)
 
@@ -110,6 +111,7 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
     if (!q || sending) return
     if (!customText) setQuery('')
     setSending(true)
+    setStreamingAnswer('')
     setLiveTrace([])
     setMessages((prev) => [...prev, { role: 'user', content: q }])
 
@@ -118,8 +120,17 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
         { query: q, conversation_id: convId, paper_ids: selectedPids },
         (ev) => {
           const type = String(ev.type || '')
-          if (type === 'done') {
+          if (type === 'token') {
+            const delta = String(ev.delta || '')
+            if (delta) {
+              setStreamingAnswer((prev) => prev + delta)
+              if (msgBoxRef.current) {
+                msgBoxRef.current.scrollTop = msgBoxRef.current.scrollHeight
+              }
+            }
+          } else if (type === 'done') {
             if (typeof ev.conversation_id === 'number') setConvId(ev.conversation_id)
+            setStreamingAnswer('')
             setMessages((prev) => [
               ...prev,
               {
@@ -132,6 +143,7 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
             ])
             void loadSidebar()
           } else if (type === 'error') {
+            setStreamingAnswer('')
             message.error(String(ev.detail || 'Agent 执行失败'))
           } else {
             setLiveTrace((prev) => [...prev, ev as TraceEvent])
@@ -139,6 +151,7 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
         },
       )
     } catch (e) {
+      setStreamingAnswer('')
       message.error((e as Error).message)
     } finally {
       setSending(false)
@@ -307,6 +320,34 @@ export const AgentChatView: React.FC<Props> = ({ papers, onJumpEvidence }) => {
                 </div>
               </div>
             ))
+          )}
+          {sending && (
+            <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'flex-start' }}>
+              <div
+                style={{
+                  maxWidth: '88%',
+                  padding: '10px 14px',
+                  borderRadius: 10,
+                  background: '#f8fafc',
+                  color: '#0f172a',
+                  border: '1px solid #93c5fd',
+                }}
+              >
+                <div style={{ fontSize: 12, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span><RobotOutlined /> ScholarAgent</span>
+                  <Tag color="processing">
+                    {streamingAnswer ? 'Token 级实时流式生成中…' : '正在执行规划与混合重排检索 (BM25 + Dense + Rerank)…'}
+                  </Tag>
+                </div>
+                {streamingAnswer ? (
+                  <MarkdownView content={streamingAnswer} />
+                ) : (
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    右侧面板正在实时同步 Multi-Agent 推理轨迹，请稍候…
+                  </Text>
+                )}
+              </div>
+            </div>
           )}
         </div>
 

@@ -404,6 +404,72 @@ def _df_to_latex(df: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
+def _df_to_tikz_pgfplots(df: pd.DataFrame, chart_type: str, title: str) -> str:
+    """将 CSV 实验数据直接转化为可编译的 LaTeX TikZ / PGFPlots 矢量绘图源码。"""
+    sub = df.head(12)
+    num_cols = list(sub.select_dtypes(include="number").columns)[:4]
+    non_num = [c for c in sub.columns if c not in num_cols]
+    label_col = non_num[0] if non_num else sub.columns[0]
+    raw_labels = [str(x).replace("_", "-").replace("&", "")[:18] for x in sub[label_col].tolist()]
+    sym_coords = ",".join(raw_labels)
+    safe_title = title.replace("_", "\\_").replace("%", "\\%")
+    plot_style = "ybar, bar width=9pt," if chart_type in ("bar", "table") else "sharp plot, mark=*,"
+    colors = ["blue!75!black", "red!75!black", "teal!80!black", "orange!85!black"]
+
+    lines = [
+        "\\documentclass[border=8pt]{standalone}",
+        "\\usepackage{pgfplots}",
+        "\\pgfplotsset{compat=1.18}",
+        "\\begin{document}",
+        "\\begin{tikzpicture}",
+        "\\begin{axis}[",
+        f"    title={{{safe_title}}},",
+        f"    {plot_style}",
+        "    width=12cm, height=7.2cm,",
+        f"    symbolic x coords={{{sym_coords}}},",
+        "    xtick=data,",
+        "    x tick label style={rotate=20, anchor=east, font=\\small},",
+        "    ymajorgrids=true, grid style=dashed,",
+        "    legend style={at={(0.5,-0.24)}, anchor=north, legend columns=-1, font=\\small},",
+        "]",
+    ]
+    for idx, col in enumerate(num_cols):
+        pts = " ".join(
+            f"({lbl},{float(val):.3f})" for lbl, val in zip(raw_labels, sub[col].fillna(0).tolist(), strict=False)
+        )
+        safe_col = str(col).replace("_", "\\_").replace("%", "\\%")
+        c_name = colors[idx % len(colors)]
+        lines.append(f"    \\addplot+[color={c_name}, fill={c_name}!30, thick] coordinates {{{pts}}};")
+        lines.append(f"    \\addlegendentry{{{safe_col}}}")
+    lines.extend(["\\end{axis}", "\\end{tikzpicture}", "\\end{document}"])
+    return "\n".join(lines)
+
+
+def _df_to_mermaid_chart(df: pd.DataFrame, chart_type: str, title: str) -> str:
+    """将 CSV 实验数据直接转化为 Mermaid xychart-beta 矢量图表源码。"""
+    sub = df.head(12)
+    num_cols = list(sub.select_dtypes(include="number").columns)[:2]
+    non_num = [c for c in sub.columns if c not in num_cols]
+    label_col = non_num[0] if non_num else sub.columns[0]
+    x_labels = ", ".join(f'"{str(x).replace(chr(34), "")[:16]}"' for x in sub[label_col].tolist())
+    clean_title = title.replace('"', "'")
+    lines = [
+        "xychart-beta",
+        f'    title "{clean_title}"',
+        f"    x-axis [{x_labels}]",
+    ]
+    if num_cols:
+        y_col = str(num_cols[0]).replace('"', "'")
+        lines.append(f'    y-axis "{y_col}"')
+        vals0 = ", ".join(f"{float(v):.2f}" for v in sub[num_cols[0]].fillna(0).tolist())
+        series_kw = "line" if chart_type == "line" else "bar"
+        lines.append(f"    {series_kw} [{vals0}]")
+        if len(num_cols) > 1:
+            vals1 = ", ".join(f"{float(v):.2f}" for v in sub[num_cols[1]].fillna(0).tolist())
+            lines.append(f"    line [{vals1}]")
+    return "\n".join(lines)
+
+
 def visualize_csv(
     csv_bytes: bytes,
     *,
@@ -451,8 +517,10 @@ def visualize_csv(
     except Exception:  # noqa: BLE001
         cap = {"caption_en": f"Figure: {title}.", "caption_zh": f"图：{title}。", "insights": []}
 
-    # 同时输出 HTML 表格与 LaTeX 表格片段，方便用户直接粘进论文
+    # 同时输出 HTML 表格、LaTeX 三线表、TikZ/PGFPlots 脚本与 Mermaid 图表源码
     latex_table = _df_to_latex(df)
+    tikz_code = _df_to_tikz_pgfplots(df, chart_type, title)
+    mermaid_code = _df_to_mermaid_chart(df, chart_type, title)
     html_table = df.head(20).to_html(index=False, classes="scholar-csv-table", border=0)
 
     return {
@@ -463,6 +531,8 @@ def visualize_csv(
         "caption_zh": cap.get("caption_zh", ""),
         "insights": cap.get("insights") or [],
         "latex_table": latex_table,
+        "tikz_code": tikz_code,
+        "mermaid_code": mermaid_code,
         "html_table": html_table,
         "columns": list(df.columns),
         "row_count": len(df),

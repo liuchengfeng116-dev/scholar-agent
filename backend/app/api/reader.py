@@ -283,15 +283,23 @@ def export_translation(
         return PlainTextResponse("\n".join(lines), media_type="text/markdown; charset=utf-8")
 
     rows_html = "\n".join(
-        f"<div class='pair'><div class='src'>{it['source']}</div>"
-        f"<div class='tgt'>{it['translation'] or '<em>未翻译</em>'}</div></div>"
+        f"<div class='pair'><div class='src'><span class='badge'>p.{it['page']} · EN</span>{it['source']}</div>"
+        f"<div class='tgt'><span class='badge zh'>p.{it['page']} · 中文译文</span>{it['translation'] or '<em>（尚未翻译）</em>'}</div></div>"
         for it in data["items"]
     )
     html = (
-        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
-        "<style>body{font-family:sans-serif;max-width:1200px;margin:auto;padding:24px}"
-        ".pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:10px 0;border-bottom:1px solid #eee}"
+        f"<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><title>{title} - 双语对照译文</title>"
+        "<link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css'>"
+        "<script defer src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js'></script>"
+        "<script defer src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js' "
+        "onload='renderMathInElement(document.body,{delimiters:[{left:\"$$\",right:\"$$\",display:true},{left:\"$\",right:\"$\",display:false}]});'></script>"
+        "<style>"
+        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;max-width:1280px;margin:auto;padding:32px;background:#f8fafc;color:#0f172a;line-height:1.75}"
+        "h1{font-size:24px;border-bottom:2px solid #1e3a8a;padding-bottom:12px;color:#1e3a8a}"
+        ".pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:14px 16px;margin-bottom:10px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.05)}"
+        ".src{color:#334155;font-size:14px;white-space:pre-wrap}.tgt{color:#0f172a;font-size:14.5px;background:#f0fdf4;padding:10px 12px;border-radius:6px;white-space:pre-wrap}"
+        ".badge{display:block;font-size:11px;color:#64748b;margin-bottom:4px;font-weight:600}.badge.zh{color:#15803d}"
         "</style></head><body>"
-        f"<h1>{title}</h1>{rows_html}</body></html>"
+        f"<h1>{title}（ScholarAgent 中英双语学术对照导出）</h1>{rows_html}</body></html>"
     )
     return PlainTextResponse(html, media_type="text/html; charset=utf-8")

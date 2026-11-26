@@ -44,6 +44,14 @@ class AgentContext:
             except Exception:  # noqa: BLE001 - 推送失败不影响主流程
                 log.exception("trace emit failed")
 
+    def stream_token(self, delta: str) -> None:
+        """向 SSE 客户端推送实时 Token 增量（不写入持久化 trace 避免膨胀）。"""
+        if self.emit and delta:
+            try:
+                self.emit({"type": "token", "delta": delta})
+            except Exception:  # noqa: BLE001
+                log.exception("token stream emit failed")
+
     def add_evidence(self, ev: dict) -> str:
         """登记一条证据，返回引用编号（如 E3）。同一 chunk 去重。"""
         key = f"{ev.get('paper_id')}:{ev.get('chunk_id', ev.get('block_id', len(self.evidence)))}"

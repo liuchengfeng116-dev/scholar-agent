@@ -123,6 +123,26 @@ def hybrid_search(
 
     ranked_ids = sorted(rrf.keys(), key=lambda cid: rrf[cid], reverse=True)
 
+    # 第三阶段：Cross-Encoder 语义重排（gte-rerank-v2），融合词法精确度与深层语义相关性
+    rerank_map: dict[int, float] = {}
+    cand_limit = min(len(ranked_ids), max(top_k * 2 + 4, 18))
+    if cand_limit > 1:
+        cand_ids = ranked_ids[:cand_limit]
+        cand_docs = [chunk_map[cid].text for cid in cand_ids]
+        rerank_hits = llm.rerank(query, cand_docs, top_n=cand_limit)
+        if rerank_hits:
+            max_rrf = max((rrf[cid] for cid in cand_ids), default=1.0) or 1.0
+            for idx, r_score in rerank_hits:
+                if 0 <= idx < len(cand_ids):
+                    rerank_map[cand_ids[idx]] = r_score
+            combined: dict[int, float] = {}
+            for cid in cand_ids:
+                c = chunk_map.get(cid)
+                boost = 1.12 if (c and c.type == "meta") else (1.08 if (c and c.type == "table") else 1.0)
+                combined[cid] = (0.42 * (rrf[cid] / max_rrf) + 0.58 * rerank_map.get(cid, 0.0)) * boost
+            cand_sorted = sorted(cand_ids, key=lambda cid: combined[cid], reverse=True)
+            ranked_ids = cand_sorted + ranked_ids[cand_limit:]
+
     # 多篇文献对比场景：避免单本 541 页长书垄断所有名额，每篇保底至少 1-2 个最佳片段
     selected: list[int] = []
     if per_paper_balance and 1 < len(target_pids) <= 8:
@@ -158,6 +178,7 @@ def hybrid_search(
                 "page": c.page,
                 "bbox": first_anchor.get("bbox") or [],
                 "score": round(rrf.get(cid, 0.0), 4),
+                "rerank_score": round(rerank_map[cid], 4) if cid in rerank_map else None,
                 "text": c.text,
             }
         )

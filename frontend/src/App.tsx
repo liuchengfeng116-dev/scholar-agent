@@ -15,6 +15,7 @@ import {
 } from 'antd'
 import {
   ApartmentOutlined,
+  AuditOutlined,
   BookOutlined,
   EditOutlined,
   LogoutOutlined,
@@ -32,6 +33,8 @@ import { AgentChatView } from './components/AgentChatView'
 import { ScoutView } from './components/ScoutView'
 import { GraphView } from './components/GraphView'
 import { CopilotView } from './components/CopilotView'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { PromptAuditDrawer } from './components/PromptAuditDrawer'
 
 const { Header, Sider, Content } = Layout
 const { Title, Text } = Typography
@@ -43,6 +46,7 @@ export const App: React.FC = () => {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [authLoading, setAuthLoading] = useState(false)
   const [nav, setNav] = useState<NavKey>('library')
+  const [auditOpen, setAuditOpen] = useState(false)
   const [papers, setPapers] = useState<Paper[]>([])
   const [readerState, setReaderState] = useState<{
     paperId: number | null
@@ -211,6 +215,14 @@ export const App: React.FC = () => {
               </Text>
             </Space>
             <Space>
+              <Button
+                size="small"
+                type="dashed"
+                icon={<AuditOutlined />}
+                onClick={() => setAuditOpen(true)}
+              >
+                Prompt 审计台账
+              </Button>
               <Tag color={user.role === 'reviewer' ? 'gold' : 'blue'}>
                 {user.username} ({user.role})
               </Tag>
@@ -221,26 +233,29 @@ export const App: React.FC = () => {
           </Header>
 
           <Content style={{ padding: 16, background: '#f1f5f9' }}>
-            {nav === 'library' && (
-              <LibraryView
-                papers={papers}
-                onRefresh={() => void loadPapers()}
-                onOpenReader={(pid, pg) => openReaderAt(pid, pg)}
-              />
-            )}
-            {nav === 'reader' && (
-              <ReaderView
-                papers={papers}
-                initialPaperId={readerState.paperId}
-                initialPage={readerState.page}
-                highlightBbox={readerState.bbox}
-              />
-            )}
-            {nav === 'chat' && <AgentChatView papers={papers} onJumpEvidence={jumpFromCitation} />}
-            {nav === 'scout' && <ScoutView papers={papers} onLibraryChanged={() => void loadPapers()} />}
-            {nav === 'graph' && <GraphView papers={papers} />}
-            {nav === 'copilot' && <CopilotView papers={papers} />}
+            <ErrorBoundary resetKey={nav}>
+              {nav === 'library' && (
+                <LibraryView
+                  papers={papers}
+                  onRefresh={() => void loadPapers()}
+                  onOpenReader={(pid, pg) => openReaderAt(pid, pg)}
+                />
+              )}
+              {nav === 'reader' && (
+                <ReaderView
+                  papers={papers}
+                  initialPaperId={readerState.paperId}
+                  initialPage={readerState.page}
+                  highlightBbox={readerState.bbox}
+                />
+              )}
+              {nav === 'chat' && <AgentChatView papers={papers} onJumpEvidence={jumpFromCitation} />}
+              {nav === 'scout' && <ScoutView papers={papers} onLibraryChanged={() => void loadPapers()} />}
+              {nav === 'graph' && <GraphView papers={papers} onOpenReader={(pid, pg) => openReaderAt(pid, pg)} />}
+              {nav === 'copilot' && <CopilotView papers={papers} />}
+            </ErrorBoundary>
           </Content>
+          <PromptAuditDrawer open={auditOpen} onClose={() => setAuditOpen(false)} />
         </Layout>
       </Layout>
     </ConfigProvider>

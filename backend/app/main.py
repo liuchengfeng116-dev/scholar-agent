@@ -18,7 +18,7 @@ from app.agents import (  # noqa: F401
     tools_writer,
 )
 from app.agents.core import REGISTRY
-from app.api import auth, copilot, graph, papers, qa, reader, scout, tasks
+from app.api import audit, auth, copilot, graph, papers, qa, reader, scout, tasks
 from app.core.config import PROJECT_ROOT, settings
 from app.core.logging import setup_logging
 from app.core.security import hash_password
@@ -122,6 +122,7 @@ app.include_router(scout.router, prefix="/api")
 app.include_router(graph.router, prefix="/api")
 app.include_router(copilot.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
+app.include_router(audit.router, prefix="/api")
 
 
 @app.get("/api/health")
@@ -136,6 +137,7 @@ def health() -> dict:
             "fast": settings.llm_model_fast,
             "vlm": settings.vlm_model,
             "embedding": settings.embedding_model,
+            "rerank": settings.rerank_model,
         },
         "usage": llm.usage_stats,
     }

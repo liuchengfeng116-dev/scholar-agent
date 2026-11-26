@@ -49,6 +49,7 @@ REAL_CORPUS_DIR = OFFICIAL_DIR / "real_corpus"
 
 # (本地文件名, 公开下载地址, 用途说明)
 REAL_CORPUS: list[tuple[str, str, str]] = [
+    # ---- 核心跨文献演进对比（M2.2） ----
     ("BERT_1810.04805.pdf", "https://arxiv.org/pdf/1810.04805v2", "M2.2 BERT vs Transformer Encoder"),
     (
         "GPT1_OpenAI_2018.pdf",
@@ -62,6 +63,23 @@ REAL_CORPUS: list[tuple[str, str, str]] = [
     ),
     ("GPT3_2005.14165.pdf", "https://arxiv.org/pdf/2005.14165v4", "M2.2 GPT 系列参数量 / Context Window"),
     ("PreLN_2002.04745.pdf", "https://arxiv.org/pdf/2002.04745v2", "M2.2 LN 位置调整（Post-LN vs Pre-LN）"),
+    # ---- 20+ 论文大规模局域引用拓扑图谱扩充语料（M5.1 / 国赛评审标准 4.2.c） ----
+    ("Bahdanau_NMT_1409.0473.pdf", "https://arxiv.org/pdf/1409.0473v7", "M5.1 注意力机制先驱基石"),
+    ("Adam_1412.6980.pdf", "https://arxiv.org/pdf/1412.6980v9", "M5.1 Adam 优化器基石"),
+    ("ResNet_1512.03385.pdf", "https://arxiv.org/pdf/1512.03385v1", "M5.1 残差连接基石"),
+    ("LayerNorm_1607.06450.pdf", "https://arxiv.org/pdf/1607.06450v1", "M5.1 层归一化基石"),
+    ("TransformerXL_1901.02860.pdf", "https://arxiv.org/pdf/1901.02860v3", "M5.1 长上下文注意力演进"),
+    ("RoBERTa_1907.11692.pdf", "https://arxiv.org/pdf/1907.11692v1", "M5.1 双向预训练演进"),
+    ("DistilBERT_1910.01108.pdf", "https://arxiv.org/pdf/1910.01108v4", "M5.1 模型轻量化蒸馏"),
+    ("BART_1910.13461.pdf", "https://arxiv.org/pdf/1910.13461v1", "M5.1 序列到序列预训练"),
+    ("DPR_2004.04906.pdf", "https://arxiv.org/pdf/2004.04906v3", "M5.1 稠密向量检索基石"),
+    ("RAG_2005.11401.pdf", "https://arxiv.org/pdf/2005.11401v4", "M5.1 检索增强生成基石"),
+    ("ViT_2010.11929.pdf", "https://arxiv.org/pdf/2010.11929v2", "M5.1 视觉 Transformer 跨模态迁移"),
+    ("RoFormer_2104.09864.pdf", "https://arxiv.org/pdf/2104.09864v5", "M5.1 旋转位置编码 RoPE"),
+    ("LoRA_2106.09685.pdf", "https://arxiv.org/pdf/2106.09685v2", "M5.1 参数高效微调 LoRA"),
+    ("ChainOfThought_2201.11903.pdf", "https://arxiv.org/pdf/2201.11903v6", "M5.1 思维链推理演进"),
+    ("ReAct_2210.03629.pdf", "https://arxiv.org/pdf/2210.03629v3", "M5.1 协同推理与行动 Agent 基石"),
+    # ---- 多排版风格泛化（T6） ----
     ("IEEE_TPAMI_SegNet_1511.00561.pdf", "https://arxiv.org/pdf/1511.00561v3", "T6 IEEE Transactions 排版"),
     ("ACM_KDD_XGBoost_1603.02754.pdf", "https://arxiv.org/pdf/1603.02754v3", "T6 ACM sigconf 排版"),
     ("Springer_MICCAI_UNet_1505.04597.pdf", "https://arxiv.org/pdf/1505.04597v1", "T6 Springer LNCS 排版"),
@@ -76,6 +94,21 @@ GRAPH_FILES = {
     "GPT2_OpenAI_2019.pdf",
     "GPT3_2005.14165.pdf",
     "PreLN_2002.04745.pdf",
+    "Bahdanau_NMT_1409.0473.pdf",
+    "Adam_1412.6980.pdf",
+    "ResNet_1512.03385.pdf",
+    "LayerNorm_1607.06450.pdf",
+    "TransformerXL_1901.02860.pdf",
+    "RoBERTa_1907.11692.pdf",
+    "DistilBERT_1910.01108.pdf",
+    "BART_1910.13461.pdf",
+    "DPR_2004.04906.pdf",
+    "RAG_2005.11401.pdf",
+    "ViT_2010.11929.pdf",
+    "RoFormer_2104.09864.pdf",
+    "LoRA_2106.09685.pdf",
+    "ChainOfThought_2201.11903.pdf",
+    "ReAct_2210.03629.pdf",
 }
 
 
@@ -162,7 +195,7 @@ def seed(rebuild_graph: bool = False, reparse_papers: bool = False) -> None:
                     db,
                     user.id,
                     paper_ids=[p.id for p in papers],
-                    name="Transformer 预训练语言模型演进引用图谱",
+                    name="Transformer · 预训练 · RAG 与 Agent 演进引用拓扑图谱 (21篇)",
                 )
                 graph_svc.generate_survey(db, g)
                 graph_svc.explore_future_work(db, g)

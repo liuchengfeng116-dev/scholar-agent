@@ -1,0 +1,23 @@
+services:
+  scholar-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: scholar-agent
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=production
+      - DATA_DIR=/app/data
+      - DATABASE_URL=sqlite:////app/data/scholar.db
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

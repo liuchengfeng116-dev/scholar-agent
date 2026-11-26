@@ -80,8 +80,8 @@ def build_citation_graph(
                 ct = norm_titles.get(cand.id, "")
                 if len(ct) < 12:
                     continue
-                # 2) 原文参考文献中包含完整目标论文标题（最可靠，兼容 authors/title 断句差异）
-                if len(ct) >= 18 and f" {ct} " in f" {raw_norm} ":
+                # 2) 原文参考文献中包含完整目标论文长标题（至少4个词且>=24字符，避免短标题如 Layer Normalization 误匹配长标题子串）
+                if len(ct) >= 24 and len(ct.split()) >= 4 and f" {ct} " in f" {raw_norm} ":
                     dst_id = cand.id
                     break
                 # 3) 对提取后的 ref.title 做词序相似度匹配，并要求长度接近，杜绝短标题如 "Layer normalization" 误命中长标题
@@ -126,10 +126,11 @@ def build_citation_graph(
         p_rank = round(raw_pr, 4)
         b_cent = round(btw.get(p.id, 0.0), 4)
 
-        if ind >= 2 or (ind >= 1 and raw_pr + 1e-9 >= pr_cutoff):
+        min_keystone_ind = max(2, len(papers) // 6) if len(papers) >= 12 else 2
+        if ind >= min_keystone_ind or (ind >= 1 and raw_pr + 1e-9 >= pr_cutoff):
             role = "keystone"
             keystone_ids.append(p.id)
-        elif b_cent > 0.05:
+        elif b_cent > 0.03 or (ind >= 1 and outd >= 1):
             role = "bridge"
         elif outd >= 1 and ind == 0:
             role = "derivative"

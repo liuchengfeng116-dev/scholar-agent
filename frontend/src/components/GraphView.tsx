@@ -20,6 +20,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   FileTextOutlined,
+  ReadOutlined,
 } from '@ant-design/icons'
 import * as echarts from 'echarts'
 import { api } from '../api/client'
@@ -71,6 +72,7 @@ interface GraphObj {
 
 interface Props {
   papers: Paper[]
+  onOpenReader?: (paperId: number, page?: number) => void
 }
 
 const ROLE_COLOR: Record<string, string> = {
@@ -87,11 +89,13 @@ const ROLE_LABEL: Record<string, string> = {
   peripheral: '边缘节点',
 }
 
-export const GraphView: React.FC<Props> = ({ papers }) => {
+export const GraphView: React.FC<Props> = ({ papers, onOpenReader }) => {
   const readyPapers = papers.filter((p) => p.status === 'ready')
   const [selectedPids, setSelectedPids] = useState<number[]>([])
   const [graphName, setGraphName] = useState('局域文献引用图谱')
   const [graph, setGraph] = useState<GraphObj | null>(null)
+  const [roleFilter, setRoleFilter] = useState<string>('all')
+  const [activeNode, setActiveNode] = useState<GraphNode | null>(null)
   const [building, setBuilding] = useState(false)
   const [surveying, setSurveying] = useState(false)
   const [exploring, setExploring] = useState(false)
@@ -110,12 +114,14 @@ export const GraphView: React.FC<Props> = ({ papers }) => {
     void loadLatest()
   }, [])
 
-  // 渲染 ECharts 交互式引用拓扑网络图
+  // 渲染 ECharts 交互式引用拓扑网络图（支持 20+ 论文大规模图谱与邻接聚焦高亮）
   useEffect(() => {
     if (!graph || !chartRef.current) return
     const chart = echarts.init(chartRef.current)
-    const nodes = graph.data.nodes || []
-    const edges = graph.data.edges || []
+    const allNodes = graph.data.nodes || []
+    const nodes = roleFilter === 'all' ? allNodes : allNodes.filter((n) => n.role === roleFilter)
+    const visibleIds = new Set(nodes.map((n) => n.id))
+    const edges = (graph.data.edges || []).filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target))
 
     chart.setOption({
       tooltip: {
@@ -127,7 +133,8 @@ export const GraphView: React.FC<Props> = ({ papers }) => {
             `<b>${d.title}</b><br/>` +
             `角色：${ROLE_LABEL[d.role] || d.role} (${d.year || '?'})<br/>` +
             `PageRank：${d.pagerank} · 入度：${d.in_degree} · 出度：${d.out_degree}<br/>` +
-            `介数中心性：${d.betweenness} · 社区 #${d.community}`
+            `介数中心性：${d.betweenness} · 社区 #${d.community}<br/>` +
+            `<span style="color:#93c5fd">点击节点可查看上下游引用详情并一键精读</span>`
           )
         },
       },
@@ -139,22 +146,47 @@ export const GraphView: React.FC<Props> = ({ papers }) => {
           draggable: true,
           edgeSymbol: ['none', 'arrow'],
           edgeSymbolSize: 8,
-          force: { repulsion: 420, edgeLength: [100, 190], gravity: 0.1 },
-          label: { show: true, position: 'bottom', fontSize: 11, formatter: (p: { data: GraphNode }) => p.data.title.slice(0, 22) },
+          emphasis: {
+            focus: 'adjacency',
+            lineStyle: { width: 3.5, color: '#f59e0b' },
+          },
+          force: {
+            repulsion: nodes.length >= 16 ? 320 : 420,
+            edgeLength: nodes.length >= 16 ? [75, 155] : [100, 190],
+            gravity: 0.12,
+          },
+          label: {
+            show: true,
+            position: 'bottom',
+            fontSize: 10.5,
+            formatter: (p: { data: GraphNode }) => {
+              const yr = p.data.year ? `'${String(p.data.year).slice(-2)} ` : ''
+              return `${yr}${p.data.title.slice(0, 18)}`
+            },
+          },
           data: nodes.map((n) => ({
             ...n,
             id: String(n.id),
             name: n.title,
-            symbolSize: Math.max(24, Math.min(58, 22 + n.pagerank * 160 + n.in_degree * 6)),
-            itemStyle: { color: ROLE_COLOR[n.role] || '#2563eb' },
+            symbolSize: Math.max(20, Math.min(56, 20 + n.pagerank * 150 + n.in_degree * 4.5)),
+            itemStyle: {
+              color: ROLE_COLOR[n.role] || '#2563eb',
+              borderColor: activeNode?.id === n.id ? '#0f172a' : '#fff',
+              borderWidth: activeNode?.id === n.id ? 3 : 1.5,
+            },
           })),
           links: edges.map((e) => ({
             source: String(e.source),
             target: String(e.target),
-            lineStyle: { color: '#94a3b8', curveness: 0.15, width: 1.8 },
+            lineStyle: { color: '#94a3b8', curveness: 0.16, width: 1.6, opacity: 0.78 },
           })),
         },
       ],
+    })
+    chart.on('click', (params: { dataType?: string; data?: unknown }) => {
+      if (params.dataType === 'node' && params.data) {
+        setActiveNode(params.data as GraphNode)
+      }
     })
     const onResize = () => chart.resize()
     window.addEventListener('resize', onResize)
@@ -162,7 +194,7 @@ export const GraphView: React.FC<Props> = ({ papers }) => {
       window.removeEventListener('resize', onResize)
       chart.dispose()
     }
-  }, [graph])
+  }, [graph, roleFilter, activeNode])
 
   const handleBuild = async () => {
     setBuilding(true)
@@ -255,22 +287,59 @@ export const GraphView: React.FC<Props> = ({ papers }) => {
           <Card
             size="small"
             title={
-              <Space>
+              <Space wrap>
                 <span>{graph.name}</span>
+                <Tag color="geekblue">节点 {graph.data.metrics?.node_count || graph.data.nodes?.length || 0}</Tag>
                 <Tag color="gold">基石论文 {graph.data.metrics?.keystone_ids?.length || 0}</Tag>
                 <Tag color="blue">引用边 {graph.data.metrics?.edge_count || 0}</Tag>
                 <Tag>密度 {graph.data.metrics?.density || 0}</Tag>
               </Space>
             }
           >
-            <div style={{ marginBottom: 8 }}>
-              {Object.entries(ROLE_LABEL).map(([k, v]) => (
-                <Tag key={k} color={ROLE_COLOR[k]}>
-                  {v}
+            <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <Space size={4} wrap>
+                <Tag
+                  color={roleFilter === 'all' ? 'geekblue' : undefined}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setRoleFilter('all')}
+                >
+                  全部节点 ({graph.data.nodes?.length || 0})
                 </Tag>
-              ))}
+                {Object.entries(ROLE_LABEL).map(([k, v]) => (
+                  <Tag
+                    key={k}
+                    color={ROLE_COLOR[k]}
+                    style={{ cursor: 'pointer', opacity: roleFilter === 'all' || roleFilter === k ? 1 : 0.45 }}
+                    onClick={() => setRoleFilter(roleFilter === k ? 'all' : k)}
+                  >
+                    {v} ({(graph.data.nodes || []).filter((n) => n.role === k).length})
+                  </Tag>
+                ))}
+              </Space>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                悬停聚焦邻接脉络 · 点击节点查看详情
+              </Text>
             </div>
-            <div ref={chartRef} style={{ width: '100%', height: 470 }} />
+            <div ref={chartRef} style={{ width: '100%', height: activeNode ? 405 : 470 }} />
+            {activeNode && (
+              <div style={{ marginTop: 8, padding: '8px 12px', background: '#f8fafc', borderRadius: 8, border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div style={{ fontSize: 12 }}>
+                  <Space size={6}>
+                    <Tag color={ROLE_COLOR[activeNode.role]}>{ROLE_LABEL[activeNode.role]}</Tag>
+                    <Text strong>{activeNode.title}</Text>
+                    <Text type="secondary">({activeNode.year || '?'})</Text>
+                  </Space>
+                  <div style={{ color: '#475569', marginTop: 2 }}>
+                    PageRank: <b>{activeNode.pagerank}</b> · 被库内引用(入度): <b>{activeNode.in_degree}</b> · 引用库内文献(出度): <b>{activeNode.out_degree}</b> · 介数中心性: <b>{activeNode.betweenness}</b>
+                  </div>
+                </div>
+                {onOpenReader && (
+                  <Button size="small" type="primary" icon={<ReadOutlined />} onClick={() => onOpenReader(activeNode.id, 1)}>
+                    精读全文
+                  </Button>
+                )}
+              </div>
+            )}
           </Card>
 
           <Card size="small" bodyStyle={{ padding: '0 12px 12px', maxHeight: 540, overflowY: 'auto' }}>

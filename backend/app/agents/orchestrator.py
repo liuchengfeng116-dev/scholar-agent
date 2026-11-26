@@ -74,12 +74,21 @@ def _execute_tool_loop(
 
     draft_answer = ""
     for round_idx in range(MAX_TOOL_ROUNDS):
-        msg = llm.chat(
-            messages,
-            model=settings.llm_model,
-            temperature=0.2,
-            tools=tool_specs,
-        )
+        if ctx.emit:
+            msg = llm.chat_stream_with_tools(
+                messages,
+                model=settings.llm_model,
+                temperature=0.2,
+                tools=tool_specs,
+                on_token=ctx.stream_token,
+            )
+        else:
+            msg = llm.chat(
+                messages,
+                model=settings.llm_model,
+                temperature=0.2,
+                tools=tool_specs,
+            )
         tool_calls = getattr(msg, "tool_calls", None) or []
         if not tool_calls:
             draft_answer = (msg.content or "").strip()
@@ -133,7 +142,16 @@ def _execute_tool_loop(
     else:
         # 达到最大工具轮次，强制生成总结
         messages.append({"role": "user", "content": "请基于已获取的证据立即给出完整回答，附带 [E#] 引用。"})
-        draft_answer = (llm.chat(messages, model=settings.llm_model, temperature=0.2).content or "").strip()
+        if ctx.emit:
+            final_msg = llm.chat_stream_with_tools(
+                messages,
+                model=settings.llm_model,
+                temperature=0.2,
+                on_token=ctx.stream_token,
+            )
+            draft_answer = (final_msg.content or "").strip()
+        else:
+            draft_answer = (llm.chat(messages, model=settings.llm_model, temperature=0.2).content or "").strip()
 
     return draft_answer
 
