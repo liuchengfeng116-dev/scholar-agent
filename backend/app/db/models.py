@@ -57,7 +57,7 @@ class Paper(TimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(32), default="upload")  # upload / arxiv / fetch
 
     # uploaded -> parsing -> ready / failed ; duplicate_pending 等待用户去重决策
-    status: Mapped[str] = mapped_column(String(24), default="uploaded")
+    status: Mapped[str] = mapped_column(String(24), default="uploaded", index=True)
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     status_msg: Mapped[str] = mapped_column(String(512), default="")
     # 文本指纹（MinHash 签名）与摘要向量，用于语义去重
@@ -74,8 +74,8 @@ class DuplicateRecord(TimestampMixin, Base):
     __tablename__ = "duplicate_records"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    new_paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
-    existing_paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"))
+    new_paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"), index=True)
+    existing_paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"), index=True)
     text_similarity: Mapped[float] = mapped_column(Float, default=0.0)  # MinHash Jaccard
     semantic_similarity: Mapped[float] = mapped_column(Float, default=0.0)  # 向量余弦
     suggestion: Mapped[str] = mapped_column(String(16), default="keep_existing")
@@ -262,3 +262,30 @@ class Task(TimestampMixin, Base):
     message: Mapped[str] = mapped_column(String(512), default="")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     result: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Collection(TimestampMixin, Base):
+    """研究专题 / 文献分组：多课题并行隔离，删组/归档绝不删除原论文。"""
+
+    __tablename__ = "collections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(240), default="")
+    color: Mapped[str] = mapped_column(String(24), default="#2563eb")
+    archived: Mapped[bool] = mapped_column(default=False)
+
+
+class CollectionPaper(TimestampMixin, Base):
+    """专题与论文多对多关联表：一文可归属多个专题，不重复存 PDF 与解析数据。"""
+
+    __tablename__ = "collection_papers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    collection_id: Mapped[int] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), index=True
+    )
+    paper_id: Mapped[int] = mapped_column(
+        ForeignKey("papers.id", ondelete="CASCADE"), index=True
+    )

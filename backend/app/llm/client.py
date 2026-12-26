@@ -145,6 +145,7 @@ def get_audit_report(limit: int = 80) -> dict[str, Any]:
     """返回聚合统计与最近 N 条结构化 Prompt 审计记录。"""
     with _audit_lock:
         items = list(prompt_audit_log)[: max(1, min(limit, 200))]
+        stats_snap = {k: dict(v) for k, v in usage_stats.items()}
     by_caller: dict[str, dict[str, int]] = {}
     latencies: list[int] = []
     for it in items:
@@ -155,9 +156,9 @@ def get_audit_report(limit: int = 80) -> dict[str, Any]:
         if it["latency_ms"] > 0:
             latencies.append(it["latency_ms"])
 
-    total_calls = sum(v.get("calls", 0) for v in usage_stats.values())
-    total_prompt = sum(v.get("prompt", 0) for v in usage_stats.values())
-    total_comp = sum(v.get("completion", 0) for v in usage_stats.values())
+    total_calls = sum(v.get("calls", 0) for v in stats_snap.values())
+    total_prompt = sum(v.get("prompt", 0) for v in stats_snap.values())
+    total_comp = sum(v.get("completion", 0) for v in stats_snap.values())
     return {
         "summary": {
             "total_calls": total_calls,
@@ -165,7 +166,7 @@ def get_audit_report(limit: int = 80) -> dict[str, Any]:
             "total_completion_tokens": total_comp,
             "total_tokens": total_prompt + total_comp,
             "avg_latency_ms": round(sum(latencies) / len(latencies)) if latencies else 0,
-            "by_model": usage_stats,
+            "by_model": stats_snap,
             "by_caller": by_caller,
         },
         "items": items,
@@ -297,8 +298,9 @@ def chat_stream_with_tools(
     temperature: float = 0.2,
     tools: list[dict] | None = None,
     on_token: Callable[[str], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> _StreamedMessage:
-    """支持 Function Calling 与实时 Token 级流式推送的统一对话接口。"""
+    """支持 Function Calling、断连实时中止与工具前导语防闪烁的流式对话接口。"""
     model = model or settings.llm_model
     caller = _infer_caller()
     kwargs: dict[str, Any] = {
@@ -317,28 +319,57 @@ def chat_stream_with_tools(
     content_parts: list[str] = []
     tc_by_idx: dict[int, _StreamToolCall] = {}
     pt, ct = 0, 0
+    # 若允许工具调用，先轻缓冲前 48 字防止模型输出“我先检索一下…”造成前端气泡闪烁清空
+    hold_buf: list[str] = []
+    hold_len = 0
+    flushed = not bool(tools)
 
-    for chunk in stream:
-        if getattr(chunk, "usage", None):
-            pt, ct = _record_usage(model, chunk.usage)
-        if not chunk.choices:
-            continue
-        delta = chunk.choices[0].delta
-        if delta.tool_calls:
-            for tc_delta in delta.tool_calls:
-                idx = tc_delta.index or 0
-                slot = tc_by_idx.setdefault(idx, _StreamToolCall())
-                if tc_delta.id:
-                    slot.id = tc_delta.id
-                if tc_delta.function:
-                    if tc_delta.function.name:
-                        slot.function.name += tc_delta.function.name
-                    if tc_delta.function.arguments:
-                        slot.function.arguments += tc_delta.function.arguments
-        if delta.content:
-            content_parts.append(delta.content)
-            if on_token and not tc_by_idx:
-                on_token(delta.content)
+    try:
+        for chunk in stream:
+            if cancel_event and cancel_event.is_set():
+                try:
+                    stream.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                break
+            if getattr(chunk, "usage", None):
+                pt, ct = _record_usage(model, chunk.usage)
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.tool_calls:
+                hold_buf.clear()
+                for tc_delta in delta.tool_calls:
+                    idx = tc_delta.index or 0
+                    slot = tc_by_idx.setdefault(idx, _StreamToolCall())
+                    if tc_delta.id:
+                        slot.id = tc_delta.id
+                    if tc_delta.function:
+                        if tc_delta.function.name:
+                            slot.function.name += tc_delta.function.name
+                        if tc_delta.function.arguments:
+                            slot.function.arguments += tc_delta.function.arguments
+            if delta.content:
+                content_parts.append(delta.content)
+                if on_token and not tc_by_idx:
+                    if flushed:
+                        on_token(delta.content)
+                    else:
+                        hold_buf.append(delta.content)
+                        hold_len += len(delta.content)
+                        if hold_len >= 48:
+                            flushed = True
+                            on_token("".join(hold_buf))
+                            hold_buf.clear()
+        # 正常结束且未发起工具调用：冲刷短回答缓冲
+        if not tc_by_idx and hold_buf and on_token and not (cancel_event and cancel_event.is_set()):
+            on_token("".join(hold_buf))
+            hold_buf.clear()
+    finally:
+        try:
+            stream.close()
+        except Exception:  # noqa: BLE001
+            pass
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000)
     full_content = "".join(content_parts)
@@ -373,9 +404,13 @@ def complete(prompt: str, *, system: str | None = None, **kw) -> str:
 
 
 def chat_stream(
-    messages: list[dict], *, model: str | None = None, temperature: float = 0.3
+    messages: list[dict],
+    *,
+    model: str | None = None,
+    temperature: float = 0.3,
+    cancel_event: threading.Event | None = None,
 ) -> Iterator[str]:
-    """流式输出文本增量。"""
+    """流式输出文本增量（支持 cancel_event 实时中止）。"""
     model = model or settings.llm_model
     caller = _infer_caller()
 
@@ -392,13 +427,21 @@ def chat_stream(
     stream = _with_retry(_create)
     parts: list[str] = []
     pt, ct = 0, 0
-    for chunk in stream:
-        if chunk.usage:
-            pt, ct = _record_usage(model, chunk.usage)
-        if chunk.choices and chunk.choices[0].delta.content:
-            piece = chunk.choices[0].delta.content
-            parts.append(piece)
-            yield piece
+    try:
+        for chunk in stream:
+            if cancel_event and cancel_event.is_set():
+                break
+            if chunk.usage:
+                pt, ct = _record_usage(model, chunk.usage)
+            if chunk.choices and chunk.choices[0].delta.content:
+                piece = chunk.choices[0].delta.content
+                parts.append(piece)
+                yield piece
+    finally:
+        try:
+            stream.close()
+        except Exception:  # noqa: BLE001
+            pass
     elapsed_ms = round((time.perf_counter() - t0) * 1000)
     sys_txt, usr_txt = _extract_prompts(messages)
     _record_audit(
@@ -475,8 +518,23 @@ def embed(texts: list[str], *, dim: int = 1024) -> list[list[float]]:
     return out
 
 
+_EMBED_CACHE: dict[str, list[float]] = {}
+_EMBED_CACHE_LOCK = threading.Lock()
+_RERANK_HTTP = httpx.Client(timeout=12.0)
+
+
 def embed_one(text: str) -> list[float]:
-    return embed([text])[0]
+    key = (text or "").strip()[:EMBED_MAX_CHARS]
+    with _EMBED_CACHE_LOCK:
+        cached = _EMBED_CACHE.get(key)
+        if cached is not None:
+            return cached
+    vec = embed([key])[0]
+    with _EMBED_CACHE_LOCK:
+        if len(_EMBED_CACHE) >= 256:
+            _EMBED_CACHE.pop(next(iter(_EMBED_CACHE)))
+        _EMBED_CACHE[key] = vec
+    return vec
 
 
 def rerank(
@@ -486,10 +544,7 @@ def rerank(
     top_n: int | None = None,
     model: str | None = None,
 ) -> list[tuple[int, float]]:
-    """调用 Cross-Encoder 语义重排模型（默认 gte-rerank-v2），返回 [(原始下标, 相关性分数), ...]。
-
-    若未配置密钥或服务异常，平滑返回空列表由上层降级使用 RRF 融合分数。
-    """
+    """调用 Cross-Encoder 语义重排模型（默认 gte-rerank-v2），复用连接池并支持瞬时 429/5xx 重试。"""
     if not documents or not query.strip() or not settings.dashscope_api_key:
         return []
     raw_model = (model or settings.rerank_model or "gte-rerank-v2").strip()
@@ -499,19 +554,25 @@ def rerank(
 
     t0 = time.perf_counter()
     try:
-        resp = httpx.post(
-            DASHSCOPE_RERANK_URL,
-            headers={
-                "Authorization": f"Bearer {settings.dashscope_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": target_model,
-                "input": {"query": query[:600], "documents": docs_trimmed},
-                "parameters": {"return_documents": False, "top_n": n},
-            },
-            timeout=12.0,
-        )
+        resp = None
+        for attempt in range(2):
+            resp = _RERANK_HTTP.post(
+                DASHSCOPE_RERANK_URL,
+                headers={
+                    "Authorization": f"Bearer {settings.dashscope_api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": target_model,
+                    "input": {"query": query[:600], "documents": docs_trimmed},
+                    "parameters": {"return_documents": False, "top_n": n},
+                },
+            )
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                time.sleep(0.6)
+                continue
+            break
+        assert resp is not None
         elapsed_ms = round((time.perf_counter() - t0) * 1000)
         if resp.status_code != 200:
             log.warning("Rerank 接口返回 %d，平滑降级为 RRF：%s", resp.status_code, resp.text[:160])

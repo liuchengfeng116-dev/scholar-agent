@@ -1,4 +1,4 @@
-"""Retriever Agent 工具：混合检索、单篇精查、多篇逐一检索与参考文献精确查询。"""
+"""Retriever Agent 工具：严守会话文献范围的混合检索、单篇精查与参考文献精确查询。"""
 
 from __future__ import annotations
 
@@ -7,28 +7,40 @@ from app.db.models import Paper, Reference
 from app.rag.retriever import hybrid_search
 
 
+def _enforce_scope_ids(ctx: AgentContext, requested: list[int] | None) -> list[int] | None:
+    """若用户已限定会话文献范围 ctx.paper_ids，任何工具调用绝不允许越出该范围。"""
+    if ctx.paper_ids:
+        allowed = set(ctx.paper_ids)
+        if requested:
+            inter = [pid for pid in requested if pid in allowed]
+            return inter if inter else list(ctx.paper_ids)
+        return list(ctx.paper_ids)
+    return requested or None
+
+
 def _register_hits(ctx: AgentContext, hits: list[dict]) -> list[dict]:
     out = []
-    for h in hits:
-        ref = ctx.add_evidence(h)
-        out.append(
-            {
-                "ref": ref,
-                "paper_id": h["paper_id"],
-                "paper_title": h["paper_title"],
-                "page": h["page"],
-                "section_path": h["section_path"],
-                "type": h["type"],
-                "text": h["text"][:1400],
-            }
-        )
+    for idx, h in enumerate(hits):
+        ref = ctx.add_evidence(h, from_retrieval=True)
+        row = {
+            "ref": ref,
+            "paper_id": h["paper_id"],
+            "paper_title": h["paper_title"],
+            "page": h["page"],
+            "section_path": h["section_path"],
+            "type": h["type"],
+            "text": h["text"][:1400],
+        }
+        if idx == 0 and h.get("timings"):
+            row["timings"] = h["timings"]
+        out.append(row)
     return out
 
 
 @tool(
     name="search_papers",
     agent="retriever",
-    description="在知识库（或当前会话限定的论文范围）内执行 BM25+向量混合检索，返回带页码、章节与引用标记 [E#] 的原文证据。",
+    description="在知识库（或当前会话限定的论文范围）内执行 BM25+向量+Cross-Encoder 混合检索，返回带页码、章节与引用标记 [E#] 的原文证据。",
     parameters={
         "type": "object",
         "properties": {
@@ -45,7 +57,7 @@ def search_papers(
     paper_ids: list[int] | None = None,
     top_k: int = 8,
 ) -> list[dict]:
-    scope = paper_ids or ctx.paper_ids or None
+    scope = _enforce_scope_ids(ctx, paper_ids)
     hits = hybrid_search(
         ctx.db,
         user_id=ctx.user_id,
@@ -72,6 +84,8 @@ def search_papers(
     },
 )
 def search_single_paper(ctx: AgentContext, paper_id: int, query: str, top_k: int = 8) -> list[dict]:
+    if ctx.paper_ids and paper_id not in set(ctx.paper_ids):
+        return [{"error": f"论文 {paper_id} 不在当前会话限定的检索范围内"}]
     hits = hybrid_search(
         ctx.db,
         user_id=ctx.user_id,
@@ -103,6 +117,8 @@ def lookup_reference(
     ref_idx: int | None = None,
     keyword: str | None = None,
 ) -> list[dict]:
+    if ctx.paper_ids and paper_id not in set(ctx.paper_ids):
+        return [{"error": f"论文 {paper_id} 不在当前会话限定的检索范围内"}]
     p = ctx.db.query(Paper).filter(Paper.id == paper_id, Paper.owner_id == ctx.user_id).first()
     if not p:
         return [{"error": f"论文 {paper_id} 不存在"}]
@@ -125,7 +141,8 @@ def lookup_reference(
                 "bbox": r.bbox or [],
                 "section_path": f"References [{r.idx}]",
                 "text": text,
-            }
+            },
+            from_retrieval=True,
         )
         out.append(
             {

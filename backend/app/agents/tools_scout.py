@@ -1,34 +1,39 @@
-"""Scout Agent 工具：允许中央 Agent 主动调用外部文献检索、自动抓取入库与个性化推荐。"""
+"""Scout Agent 工具：外部文献检索（默认只读候选避免静默下载）、属主校验的引用含金量评估与个性化推荐。"""
 
 from __future__ import annotations
 
 from app.agents.core import AgentContext, tool
 from app.api.papers import ingest_pdf_bytes
+from app.db.models import Paper
 from app.scout import service as scout_svc
 
 
 @tool(
     name="search_and_fetch_paper",
     agent="scout",
-    description="根据论文标题或关键词检索外部学术库（Semantic Scholar/OpenAlex/arXiv），并自动下载 PDF 入库解析。",
+    description="根据论文标题或关键词检索外部学术库（Semantic Scholar/OpenAlex/arXiv）；默认返回候选列表，仅当用户明确要求下载入库时才设 auto_ingest=true。",
     parameters={
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "论文标题或 arXiv ID"},
-            "auto_ingest": {"type": "boolean", "default": True, "description": "是否自动下载并入库"},
+            "auto_ingest": {
+                "type": "boolean",
+                "default": False,
+                "description": "仅当用户明确指示“帮我下载/抓取入库”时才设为 true，否则保持 false 返回候选供确认",
+            },
         },
         "required": ["query"],
     },
 )
-def search_and_fetch_paper(ctx: AgentContext, query: str, auto_ingest: bool = True) -> dict:
+def search_and_fetch_paper(ctx: AgentContext, query: str, auto_ingest: bool = False) -> dict:
     hits = scout_svc.search_external_papers(query, limit=5)
     if not hits:
         return {"found": False, "message": f"未检索到与 {query} 匹配的公开论文"}
     if not auto_ingest:
-        return {"found": True, "candidates": hits}
+        return {"found": True, "ingested": False, "candidates": hits}
 
     for h in hits:
-        res = scout_svc.download_pdf_bytes(h.get("pdf_url", ""), h.get("arxiv_id", ""))
+        res = scout_svc.download_pdf_bytes(h.get("pdf_url", ""), h.get("arxiv_id", ""), title_hint=h.get("title", ""))
         if res:
             raw, fname = res
             pdict, tid = ingest_pdf_bytes(ctx.db, ctx.user_id, fname, raw, source="agent_scout")
@@ -53,7 +58,12 @@ def search_and_fetch_paper(ctx: AgentContext, query: str, auto_ingest: bool = Tr
     },
 )
 def evaluate_reference_quality(ctx: AgentContext, paper_id: int) -> dict:
-    items = scout_svc.evaluate_references_quality(ctx.db, paper_id)
+    if ctx.paper_ids and paper_id not in set(ctx.paper_ids):
+        return {"error": f"论文 {paper_id} 不在当前会话限定的检索范围内"}
+    owned = ctx.db.query(Paper.id).filter(Paper.id == paper_id, Paper.owner_id == ctx.user_id).first()
+    if not owned:
+        return {"error": f"论文 {paper_id} 不存在或无访问权限"}
+    items = scout_svc.evaluate_references_quality(ctx.db, paper_id, user_id=ctx.user_id)
     core = [it for it in items if it["label"] == "core"][:8]
     perf = [it for it in items if it["label"] == "perfunctory"][:6]
     return {

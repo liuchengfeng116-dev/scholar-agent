@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -18,6 +19,7 @@ log = logging.getLogger(__name__)
 
 _chroma_client: chromadb.ClientAPI | None = None
 _chroma_dir_key: str = ""
+_chroma_lock = threading.Lock()
 _COLLECTION_NAME = "scholar_chunks"
 
 
@@ -33,14 +35,15 @@ def get_chroma_collection():
         base = Path(os.environ.get("LOCALAPPDATA", "C:/Temp")) / "scholar_agent_chroma"
         chroma_dir = base / tag
     key = str(chroma_dir)
-    if _chroma_client is None or _chroma_dir_key != key:
-        chroma_dir.mkdir(parents=True, exist_ok=True)
-        _chroma_client = chromadb.PersistentClient(path=key)
-        _chroma_dir_key = key
-    return _chroma_client.get_or_create_collection(
-        name=_COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
+    with _chroma_lock:
+        if _chroma_client is None or _chroma_dir_key != key:
+            chroma_dir.mkdir(parents=True, exist_ok=True)
+            _chroma_client = chromadb.PersistentClient(path=key)
+            _chroma_dir_key = key
+        return _chroma_client.get_or_create_collection(
+            name=_COLLECTION_NAME,
+            metadata={"hnsw:space": "cosine"},
+        )
 
 
 def _section_paths(sections: list[Section]) -> dict[int, str]:
@@ -181,7 +184,7 @@ def build_chunks_for_paper(db: Session, paper_id: int) -> int:
             _flush()
         buf_sec_id = b.section_id
         buf_texts.append(txt)
-        buf_anchors.append({"page": b.page, "bbox": b.bbox})
+        buf_anchors.append({"page": b.page, "bbox": b.bbox, "head": txt[:120]})
         buf_len += len(txt)
         if buf_len >= max_chars:
             _flush()
@@ -201,7 +204,11 @@ def build_chunks_for_paper(db: Session, paper_id: int) -> int:
                 type="reference",
                 page=first_p,
                 page_end=last_p,
-                anchors=[{"page": r.page, "bbox": r.bbox} for r in batch_refs if r.page],
+                anchors=[
+                    {"page": r.page, "bbox": r.bbox, "head": f"[{r.idx}] {(r.raw_text or '')[:100]}"}
+                    for r in batch_refs
+                    if r.page
+                ],
                 text=txt,
                 order=len(chunks_to_add),
             )
@@ -247,11 +254,84 @@ def build_chunks_for_paper(db: Session, paper_id: int) -> int:
                     for c in sl
                 ],
             )
+    from app.rag.retriever import invalidate_bm25_cache
+
+    invalidate_bm25_cache(paper_id)
     return len(saved)
 
 
+def refresh_meta_chunk(db: Session, paper: Paper) -> None:
+    """用户手动编辑或联网补全文献核心元数据后，同步刷新 RAG meta 分块与 BM25 缓存。"""
+    from app.rag.retriever import invalidate_bm25_cache
+
+    authors_str = ", ".join(
+        f"{a.get('name', '')} ({', '.join(a.get('affiliations') or [])})" if isinstance(a, dict) else str(a)
+        for a in (paper.authors or [])
+    )
+    front_text = "\n".join(
+        part
+        for part in [
+            f"Title: {paper.title}",
+            f"Authors & Affiliations: {authors_str}" if authors_str else "",
+            f"Venue/Year: {paper.venue} {paper.year or ''}".strip(),
+            f"arXiv: {paper.arxiv_id}" if paper.arxiv_id else "",
+            f"DOI: {paper.doi}" if paper.doi else "",
+            f"GitHub: {paper.github_url}" if paper.github_url else "",
+            f"Abstract: {paper.abstract}" if paper.abstract else "",
+        ]
+        if part
+    )
+    if not front_text.strip():
+        return
+
+    meta_chunk = (
+        db.query(Chunk)
+        .filter(Chunk.paper_id == paper.id, Chunk.type == "meta")
+        .first()
+    )
+    if meta_chunk:
+        meta_chunk.text = front_text
+    else:
+        meta_chunk = Chunk(
+            paper_id=paper.id,
+            section_path="Metadata & Abstract",
+            type="meta",
+            page=1,
+            page_end=1,
+            anchors=[{"page": 1, "bbox": [50, 50, 550, 300]}],
+            text=front_text,
+            order=0,
+        )
+        db.add(meta_chunk)
+    db.commit()
+    db.refresh(meta_chunk)
+    invalidate_bm25_cache(paper.id)
+    try:
+        vecs = llm.embed([_normalize_for_search(meta_chunk.text)])
+        if vecs:
+            col = get_chroma_collection()
+            col.upsert(
+                ids=[str(meta_chunk.id)],
+                embeddings=[vecs[0]],
+                documents=[meta_chunk.text[:2000]],
+                metadatas=[
+                    {
+                        "paper_id": paper.id,
+                        "owner_id": paper.owner_id,
+                        "page": 1,
+                        "type": "meta",
+                    }
+                ],
+            )
+    except Exception:  # noqa: BLE001
+        log.debug("刷新 meta 分块 Chroma 向量失败（已回退 BM25）paper_id=%d", paper.id)
+
+
 def delete_paper_index(db: Session, paper_id: int) -> None:
-    """删除文献对应的 Chunk 表与 Chroma 向量。"""
+    """删除文献对应的 Chunk 表与 Chroma 向量，并失效进程内 BM25 缓存。"""
+    from app.rag.retriever import invalidate_bm25_cache
+
+    invalidate_bm25_cache(paper_id)
     try:
         col = get_chroma_collection()
         col.delete(where={"paper_id": paper_id})

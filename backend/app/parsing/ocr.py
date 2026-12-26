@@ -23,11 +23,20 @@ _FIG_TAG_RE = re.compile(r"^(?:\[(?:Figure|Fig)\b[^\]]*\]|(?:Figure|Fig\.?)\s*\d
 
 _OCR_PROMPT = """你是一位精通学术排版的科研文档 OCR 解析专家。请准确识别整页学术论文图片中的所有内容，并严格按阅读顺序（注意双栏：先左栏从上到下，再右栏从上到下）输出为结构化 Markdown：
 1. 标题与章节标题使用 `# `、`## `、`### ` 标明层级；
-2. 数学公式还原为标准 LaTeX（行间公式用 `$$...$$` 单独成段，行内公式用 `$...$`）；
+2. 数学公式还原为标准 LaTeX（行间公式统一用 `$$...$$` 单独成段，不要用 `\\[...\\]`；行内公式用 `$...$`）；
 3. 表格使用标准 Markdown 表格（`| col | ... |`）；
 4. 遇到架构图/图表时，用 `[Figure N: 图注与图内关键文字描述]` 概括，并完整保留原图注；
-5. 参考文献保留原始编号 `[1] ...`；
+5. 参考文献每条单独成行，保留原始编号 `[1] ...`、`[2] ...`；
 6. 不要添加任何开场白或总结，直接输出识别结果。"""
+
+
+def _wrap_display_latex(raw: str) -> str:
+    s = raw.strip()
+    if s.startswith("$$") and s.endswith("$$") and len(s) >= 4:
+        return s
+    if s.startswith("\\[") and s.endswith("\\]"):
+        return f"$$\n{s[2:-2].strip()}\n$$"
+    return f"$$\n{s}\n$$"
 
 
 def _markdown_to_blocks(
@@ -45,7 +54,7 @@ def _markdown_to_blocks(
         if not ln:
             i += 1
             continue
-        # 行间公式块 $$...$$
+        # 行间公式块 $$...$$、\[...\] 或 \begin{equation|align|aligned}
         if ln.startswith("$$"):
             buf = [ln]
             if not (ln.endswith("$$") and len(ln) > 4):
@@ -55,7 +64,33 @@ def _markdown_to_blocks(
                     if lines[i].strip().endswith("$$"):
                         break
                     i += 1
-            raw_items.append(("formula", "\n".join(buf).strip(), 0))
+            raw_items.append(("formula", _wrap_display_latex("\n".join(buf)), 0))
+            i += 1
+            continue
+        if ln.startswith("\\["):
+            buf = [ln]
+            if not ln.endswith("\\]"):
+                i += 1
+                while i < len(lines):
+                    buf.append(lines[i])
+                    if lines[i].strip().endswith("\\]"):
+                        break
+                    i += 1
+            raw_items.append(("formula", _wrap_display_latex("\n".join(buf)), 0))
+            i += 1
+            continue
+        env_m = re.match(r"^\\begin\{(equation\*?|align\*?|aligned|gather\*?)\}", ln)
+        if env_m:
+            end_tok = f"\\end{{{env_m.group(1)}}}"
+            buf = [ln]
+            if end_tok not in ln:
+                i += 1
+                while i < len(lines):
+                    buf.append(lines[i])
+                    if end_tok in lines[i]:
+                        break
+                    i += 1
+            raw_items.append(("formula", _wrap_display_latex("\n".join(buf)), 0))
             i += 1
             continue
         # Markdown 表格
@@ -85,7 +120,7 @@ def _markdown_to_blocks(
             nxt = lines[i + 1].strip()
             if (
                 not nxt
-                or nxt.startswith(("$$", "#", "|", "[Figure", "Figure "))
+                or nxt.startswith(("$$", "\\[", "\\begin{equation", "\\begin{align", "\\begin{gather", "#", "|", "[Figure", "Figure ", "Fig. ", "Fig "))
                 or re.match(r"^\[\d+\]\s+", nxt)
             ):
                 break
@@ -148,11 +183,24 @@ def parse_scanned_pdf(
 
     def _ocr_one(job: tuple[int, bytes, float, float, str]) -> tuple[int, list[ParsedBlock]]:
         pno, img_bytes, pw, ph, img_name = job
+        md = ""
         try:
             md = llm.vision(img_bytes, _OCR_PROMPT, model=settings.vlm_model, max_tokens=4096)
         except Exception:  # noqa: BLE001
             log.warning("VLM OCR 第 %d 页失败，降级使用 OCR 模型重试", pno)
-            md = llm.vision(img_bytes, _OCR_PROMPT, model=settings.ocr_model, max_tokens=4096)
+            try:
+                md = llm.vision(img_bytes, _OCR_PROMPT, model=settings.ocr_model, max_tokens=4096)
+            except Exception as e2:  # noqa: BLE001
+                log.error("扫描件第 %d 页双路 OCR 均失败，生成占位块避免整篇中断: %s", pno, e2)
+                return pno, [
+                    ParsedBlock(
+                        type="text",
+                        page=pno,
+                        bbox=[50.0, 50.0, round(pw - 50.0, 1), round(min(ph - 50.0, 140.0), 1)],
+                        content=f"[第 {pno} 页扫描图像 OCR 识别暂不可用，请对照左侧原图阅读]",
+                        image_path=img_name,
+                    )
+                ]
         return pno, _markdown_to_blocks(md, pno, pw, ph, img_name)
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:

@@ -21,7 +21,23 @@ from app.graph import service as graph_svc
 def build_and_analyze_citation_graph(
     ctx: AgentContext, paper_ids: list[int] | None = None, name: str = "Agent引用图谱"
 ) -> dict:
-    g = graph_svc.build_citation_graph(
-        ctx.db, ctx.user_id, paper_ids=paper_ids or ctx.paper_ids or None, name=name
-    )
-    return {"graph_id": g.id, "metrics": g.data.get("metrics"), "nodes": g.data.get("nodes", [])[:15]}
+    scope = paper_ids or ctx.paper_ids or None
+    if ctx.paper_ids and scope:
+        allowed = set(ctx.paper_ids)
+        inter = [pid for pid in scope if pid in allowed]
+        scope = inter if inter else list(ctx.paper_ids)
+    # 只读实时计算，不污染用户的历史图谱列表
+    try:
+        g = graph_svc.build_citation_graph(
+            ctx.db, ctx.user_id, paper_ids=scope, name=name, persist=False
+        )
+    except ValueError as exc:
+        return {"error": str(exc), "nodes": [], "metrics": {}}
+    return {
+        "graph_id": g.id,
+        "metrics": g.data.get("metrics"),
+        "communities": g.data.get("communities", []),
+        "main_path_ids": (g.data.get("main_path") or {}).get("main_path_ids", []),
+        "structural_holes": g.data.get("structural_holes", [])[:3],
+        "nodes": g.data.get("nodes", [])[:15],
+    }

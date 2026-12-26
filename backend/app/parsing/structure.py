@@ -24,15 +24,107 @@ _REF_LABEL_RE = re.compile(
     r"^\[(\d{1,4}|[A-Za-z][A-Za-z0-9\+\-\*\s]{0,12}\d{2}[a-z]?)\]\s+(.+)$"
 )
 _CITE_BRACKET_RE = re.compile(r"\[([A-Za-z0-9\+\-\*,\s–]{1,40})\]")
-_AUTH_YEAR_PAREN_RE = re.compile(
-    r"\(([A-Z][A-Za-z\-']{1,24})(?:\s+et\s+al\.|\s*(?:&|and)\s*[A-Z][A-Za-z\-']+)?,?\s*((?:19|20)\d{2}[a-z]?)\)"
+_AUTH_YEAR_PAREN_GROUP_RE = re.compile(r"\(([^()]{4,220})\)")
+_AUTH_YEAR_ITEM_RE = re.compile(
+    r"([A-Z][A-Za-z\-']{1,24})(?:\s+et\s+al\.|\s*(?:&|and)\s*[A-Z][A-Za-z\-']+)?,?\s*((?:19|20)\d{2}[a-z]?)"
 )
 _AUTH_YEAR_TEXT_RE = re.compile(
     r"\b([A-Z][A-Za-z\-']{1,24})\s+(?:et\s+al\.|and\s+[A-Z][A-Za-z\-']+)\s*\(((?:19|20)\d{2}[a-z]?)\)"
 )
-_YEAR_RE = re.compile(r"\b(19\d{2}|20[0-2]\d)\b")
-_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s,;]+)")
-_ARXIV_RE = re.compile(r"arXiv:(\d{4}\.\d{4,5})", re.I)
+_YEAR_RE = re.compile(r"\b(19[5-9]\d|20[0-2]\d)\b")
+_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s,;)\]]+)")
+_ARXIV_RE = re.compile(r"(?:arXiv\s*:\s*|CoRR,?\s*abs/)(\d{4}\.\d{4,5})(?:v\d+)?", re.I)
+_GITHUB_RE = re.compile(r"https?://(?:www\.)?github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", re.I)
+
+
+def extract_ref_year(raw: str) -> int | None:
+    """从参考文献原文稳健提取发表年份，排除 arXiv 编号前缀（如 1907.11692）、DOI 与页码范围（如 1877-1901）。"""
+    if not raw:
+        return None
+    cleaned = re.sub(r"(?:arXiv\s*:\s*|abs/)\d{4}\.\d{4,5}(?:v\d+)?", " ", raw, flags=re.I)
+    cleaned = _DOI_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"https?://\S+", " ", cleaned)
+    # 剔除页码范围（如 1877-1901 / 1995--2004 / pp. 1910-1920）
+    cleaned = re.sub(r"\b\d{3,5}\s*[-–—]{1,2}\s*\d{3,5}\b", " ", cleaned)
+    # 优先匹配括号年份 (2020) 或句末/逗号后年份
+    paren_hits = re.findall(r"\(\s*(19[5-9]\d|20[0-2]\d)[a-z]?\s*\)", cleaned)
+    if paren_hits:
+        return int(paren_hits[-1])
+    tail_hits = re.findall(r"(?:,|\.)\s*(19[5-9]\d|20[0-2]\d)[a-z]?(?:\.|,|\s|$)", cleaned)
+    if tail_hits:
+        return int(tail_hits[-1])
+    all_hits = _YEAR_RE.findall(cleaned)
+    return int(all_hits[-1]) if all_hits else None
+
+_CANONICAL_ACRONYMS: dict[str, str] = {
+    "bert": "BERT", "gpt": "GPT", "rag": "RAG", "dpr": "DPR", "bart": "BART",
+    "lora": "LoRA", "react": "ReAct", "vit": "ViT", "adam": "Adam",
+    "roformer": "RoFormer", "roberta": "RoBERTa", "distilbert": "DistilBERT",
+    "xl": "XL", "lstm": "LSTM", "rnn": "RNN", "cnn": "CNN", "llm": "LLM", "llms": "LLMs",
+    "nlp": "NLP", "nmt": "NMT", "ieee": "IEEE", "acm": "ACM", "pdf": "PDF", "ocr": "OCR",
+    "gpu": "GPU", "cpu": "CPU", "ai": "AI", "ml": "ML", "dl": "DL", "3d": "3D", "2d": "2D",
+    "16x16": "16×16", "gan": "GAN", "vae": "VAE", "rl": "RL", "rlhf": "RLHF", "sft": "SFT",
+}
+_TITLE_MINOR_WORDS = {
+    "a", "an", "the", "of", "in", "on", "for", "to", "and", "by", "with", "at", "from", "as", "via",
+}
+
+
+def canonicalize_paper_title(raw: str) -> str:
+    """将全大写论文标题柔化为标准学术 Title Case（保留 BERT/LoRA/ReAct 等专有缩写），同时折叠多余空白。"""
+    s = " ".join((raw or "").split()).strip()
+    if not s:
+        return ""
+    letters = re.sub(r"[^a-zA-Z]", "", s)
+    if len(letters) >= 12 and letters == letters.upper():
+        parts = re.split(r"(\s+|:|-)", s.lower())
+        out: list[str] = []
+        word_idx = 0
+        for part in parts:
+            if not part or re.fullmatch(r"\s+|:|-", part):
+                out.append(part)
+                continue
+            if part in _CANONICAL_ACRONYMS:
+                out.append(_CANONICAL_ACRONYMS[part])
+            elif word_idx > 0 and part in _TITLE_MINOR_WORDS:
+                out.append(part)
+            else:
+                out.append(part[:1].upper() + part[1:])
+            word_idx += 1
+        return "".join(out)
+    return s
+
+
+def clean_venue_name(venue: str, year: int | None = None) -> str:
+    """标准化冗长的会议全称并剔除无意义的草稿占位文案。"""
+    v = " ".join((venue or "").split()).strip()
+    if not v:
+        return ""
+    low = v.lower()
+    if re.search(r"preprint\.?\s*(work in progress|under review)|under review as a conference", low):
+        return ""
+    ym = re.search(r"\b(19\d{2}|20[0-2]\d)\b", v)
+    yr_str = ym.group(1) if ym else (str(year) if year else "")
+    rules = [
+        (r"neural information processing systems|neurips|nips", "NeurIPS"),
+        (r"international conference on machine learning|\bicml\b", "ICML"),
+        (r"international conference on learning representations|\biclr\b", "ICLR"),
+        (r"computer vision and pattern recognition|\bcvpr\b", "CVPR"),
+        (r"international conference on computer vision|\biccv\b", "ICCV"),
+        (r"european conference on computer vision|\beccv\b", "ECCV"),
+        (r"association for computational linguistics|\bacl\b", "ACL"),
+        (r"empirical methods in natural language processing|\bemnlp\b", "EMNLP"),
+        (r"north american chapter.*\bacl\b|\bnaacl\b", "NAACL"),
+        (r"medical image computing and computer[- ]assisted intervention|\bmiccai\b", "MICCAI"),
+        (r"knowledge discovery and data mining|\bsigkdd\b|\bkdd\b", "KDD"),
+        (r"pattern analysis and machine intelligence|\btpami\b", "IEEE TPAMI"),
+    ]
+    for pat, short in rules:
+        if re.search(pat, low):
+            if "workshop" in low or "co-located" in low or "emc" in low:
+                return f"{short} Workshop {yr_str}".strip()
+            return f"{short} {yr_str}".strip()
+    return v[:120]
 
 
 @dataclass
@@ -44,6 +136,8 @@ class ExtractedMetadata:
     keywords: list[str] = field(default_factory=list)
     year: int | None = None
     venue: str = ""
+    doi: str = ""
+    github_url: str = ""
 
 
 @dataclass
@@ -89,6 +183,41 @@ def _normalize_heading_text(txt: str) -> str:
     return re.sub(r"\b([A-Z])\s+([A-Z]{2,})\b", r"\1\2", s)
 
 
+_CODE_RELEASE_HINT_RE = re.compile(
+    r"\b(?:our\s+code|source\s+code|code\s+is\s+available|code\s+available|available\s+at|"
+    r"implementation|project\s+page|open[- ]source|release|repository|weights|checkpoints|models)\b",
+    re.I,
+)
+
+
+def _extract_links_from_blocks(blocks: list[ParsedBlock]) -> tuple[str, str]:
+    """从首页与引言/致谢正则提取官方 GitHub 仓库与 DOI（过滤参考文献或第三方基准数据集链接）。"""
+    doi_val = ""
+    github_val = ""
+    # 仅扫描前 3 页（排除明显的参考文献条目）与结尾致谢前段落
+    front_scan = [b for b in blocks if b.page <= 3]
+    for b in front_scan:
+        txt = b.content or ""
+        if not txt:
+            continue
+        if not doi_val and b.page <= 2:
+            dm = _DOI_RE.search(txt)
+            if dm:
+                doi_val = dm.group(1).rstrip(".,;)]}")
+        if not github_val:
+            gm = _GITHUB_RE.search(txt)
+            if gm:
+                # 仅在包含开源发布语义（或第 1 页脚注/摘要）且非 dataset/benchmark 第三方链接时采信
+                url = gm.group(0).rstrip(".,;)]}")
+                if not re.search(r"dataset|benchmark|newspaper", url, re.I) and (
+                    b.page == 1 or _CODE_RELEASE_HINT_RE.search(txt)
+                ):
+                    github_val = url
+        if github_val and doi_val:
+            break
+    return doi_val, github_val
+
+
 def extract_metadata(
     blocks: list[ParsedBlock],
     fallback_filename: str = "",
@@ -96,16 +225,30 @@ def extract_metadata(
     arxiv_id: str = "",
     meta_year: int | None = None,
 ) -> ExtractedMetadata:
-    """从前 2 页块抽取标题、作者与机构、摘要、年份、会议等。"""
-    front = [b for b in blocks if b.page <= 2 and b.type in ("text", "caption")]
-    front_text = "\n".join(b.content for b in front[:24])[:3500]
+    """从前 2 页块抽取标题、作者与机构、摘要、年份、会议、DOI 与 GitHub 链接。"""
+    # 纳入第 1 页误识别为 table 的多栏作者网格块，避免 30+ 作者论文漏抽作者
+    front = [
+        b
+        for b in blocks
+        if (b.page <= 2 and b.type in ("text", "caption"))
+        or (b.page == 1 and b.type == "table" and len((b.content or "").strip()) < 1200)
+    ]
+    front_text = "\n".join(b.content for b in front[:28])[:4200]
     arxiv_yr = _arxiv_id_to_year(arxiv_id)
+    regex_doi, regex_github = _extract_links_from_blocks(blocks)
     if not front_text.strip():
-        return ExtractedMetadata(title=fallback_filename, year=arxiv_yr or meta_year)
+        return ExtractedMetadata(
+            title=canonicalize_paper_title(fallback_filename),
+            year=arxiv_yr or meta_year,
+            doi=regex_doi,
+            github_url=regex_github,
+        )
 
     prompt = (
         "请从以下学术论文/书籍首页文本中精准提取结构化元数据。只依据原文内容，未出现字段留空。\n"
-        "注意：year 必须是**本文自身**的发表或版权年份（4位整数），绝不要填入正文中引用其他论文的年份（如 Vaswani et al., 2017）；若首页未明确给出本文年份请填 null。\n"
+        "注意：\n"
+        "1. year 必须是**本文自身**的发表或版权年份（4位整数），绝不要填入正文中引用其他论文的年份（如 Vaswani et al., 2017）；若首页未明确给出本文年份请填 null。\n"
+        "2. venue 仅填本文正式发表的会议或期刊（如 NeurIPS 2017 / ICLR 2023 / CVPR 2016 / Nature），不要把摘要中提及的竞赛名或 'preprint. Work in progress.' 填入 venue。\n"
         f"首页文本：\n{front_text}\n\n"
         "返回合法 JSON：\n"
         "{\n"
@@ -115,37 +258,53 @@ def extract_metadata(
         '  "abstract": "完整摘要正文（若无则空字符串）",\n'
         '  "keywords": ["关键词"],\n'
         '  "year": null,\n'
-        '  "venue": "发表会议/期刊（如 NeurIPS 2017 / arXiv，没有则空）"\n'
+        '  "venue": "发表会议/期刊（如 NeurIPS 2017 / ICLR 2023，没有则空）",\n'
+        '  "doi": "论文 DOI（没有则空）",\n'
+        '  "github_url": "官方代码仓库 GitHub 链接（没有则空）"\n'
         "}"
     )
     try:
         d = llm.chat_json(prompt, model=settings.llm_model_fast, temperature=0.0)
         yr = d.get("year")
         year_val = int(yr) if isinstance(yr, int) or (isinstance(yr, str) and yr.isdigit()) else None
-        # 若抽到的年份早于 arXiv 编号年份（常为引言首句引用早年论文的年份误抽），以 arXiv 年份为准
-        if arxiv_yr and (year_val is None or year_val < arxiv_yr or year_val > arxiv_yr + 5):
+        # 若抽到的年份早于 arXiv 编号年份或远晚于 arXiv 编号 2 年以上，以 arXiv 年份为准
+        if arxiv_yr and (year_val is None or year_val < arxiv_yr or year_val > arxiv_yr + 2):
             year_val = arxiv_yr
         if year_val is None:
             year_val = meta_year
+        raw_title = (d.get("title") or fallback_filename).strip()
+        raw_venue = (d.get("venue") or "").strip()
+        raw_doi = (d.get("doi") or "").strip() or regex_doi
+        raw_gh = (d.get("github_url") or "").strip() or regex_github
+        if raw_gh and not raw_gh.lower().startswith(("http://", "https://")):
+            raw_gh = regex_github
         return ExtractedMetadata(
-            title=(d.get("title") or fallback_filename).strip(),
+            title=canonicalize_paper_title(raw_title),
             authors=d.get("authors") or [],
             affiliations=d.get("affiliations") or [],
             abstract=(d.get("abstract") or "").strip(),
             keywords=d.get("keywords") or [],
             year=year_val,
-            venue=(d.get("venue") or "").strip(),
+            venue=clean_venue_name(raw_venue, year_val),
+            doi=raw_doi[:128],
+            github_url=raw_gh[:256],
         )
     except Exception:  # noqa: BLE001
         log.warning("首页元数据 LLM 抽取失败，使用启发式回退")
         p1_candidates = [
             b for b in front
             if b.page == 1
+            and b.type == "text"
             and len(b.content) < 220
             and not b.content.lower().startswith(("provided proper attribution", "arxiv:"))
         ]
         best = max(p1_candidates, key=lambda b: b.font_size, default=front[0])
-        return ExtractedMetadata(title=best.content[:200], year=arxiv_yr or meta_year)
+        return ExtractedMetadata(
+            title=canonicalize_paper_title(best.content[:200]),
+            year=arxiv_yr or meta_year,
+            doi=regex_doi,
+            github_url=regex_github,
+        )
 
 
 def _classify_kind(title: str, seen_refs: bool) -> str:
@@ -399,7 +558,7 @@ def _parse_single_reference(
     bbox: list[float],
     cite_key: str = "",
 ) -> ParsedReference:
-    ym = _YEAR_RE.search(raw)
+    ref_year = extract_ref_year(raw)
     dm = _DOI_RE.search(raw)
     am = _ARXIV_RE.search(raw)
     authors, title, venue = _split_author_title_venue(raw)
@@ -408,7 +567,7 @@ def _parse_single_reference(
         raw_text=raw,
         title=title[:400],
         authors=authors[:300],
-        year=int(ym.group(1)) if ym else None,
+        year=ref_year,
         venue=venue,
         doi=dm.group(1).rstrip(".") if dm else "",
         arxiv_id=am.group(1) if am else "",
@@ -596,14 +755,25 @@ def parse_references_and_links(
                     matched_refs.append((by_key[part_clean.lower()], m.start(), m.end()))
 
         if by_surname:
-            for pat in (_AUTH_YEAR_PAREN_RE, _AUTH_YEAR_TEXT_RE):
-                for m in pat.finditer(b.content):
-                    surname = m.group(1).lower()
-                    yr_digits = int(m.group(2)[:4])
+            # 支持多文献分号括号引用，如 (Vaswani et al., 2017; Devlin et al., 2019)
+            for pm in _AUTH_YEAR_PAREN_GROUP_RE.finditer(b.content):
+                inner = pm.group(1)
+                if not _YEAR_RE.search(inner):
+                    continue
+                for im in _AUTH_YEAR_ITEM_RE.finditer(inner):
+                    surname = im.group(1).lower()
+                    yr_digits = int(im.group(2)[:4])
                     for cand in by_surname.get(surname, []):
                         if cand.year is None or abs(cand.year - yr_digits) <= 1:
-                            matched_refs.append((cand, m.start(), m.end()))
+                            matched_refs.append((cand, pm.start(), pm.end()))
                             break
+            for m in _AUTH_YEAR_TEXT_RE.finditer(b.content):
+                surname = m.group(1).lower()
+                yr_digits = int(m.group(2)[:4])
+                for cand in by_surname.get(surname, []):
+                    if cand.year is None or abs(cand.year - yr_digits) <= 1:
+                        matched_refs.append((cand, m.start(), m.end()))
+                        break
 
         for target_ref, ms, me in matched_refs:
             if len(target_ref.cite_contexts) >= 12:

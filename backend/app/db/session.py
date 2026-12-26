@@ -19,9 +19,12 @@ if _is_sqlite:
 
     @event.listens_for(engine, "connect")
     def _sqlite_pragma(dbapi_conn, _):  # noqa: ANN001
-        # WAL 模式：后台解析任务写入时，前端读取不被阻塞
+        # WAL 模式 + 写性能与并发锁等待调优
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA synchronous=NORMAL")
+        cur.execute("PRAGMA busy_timeout=30000")
+        cur.execute("PRAGMA cache_size=-32000")
         cur.execute("PRAGMA foreign_keys=ON")
         cur.close()
 

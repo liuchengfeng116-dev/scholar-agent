@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import gc
 import logging
+import shutil
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,15 +14,16 @@ import pymupdf
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models import Block, Paper, Reference, Section
+from app.db.models import Block, Paper, Reference, Section, Translation
 from app.db.session import SessionLocal
-from app.dedup.service import compute_minhash
+from app.dedup.service import compute_minhash, extract_quick_text
 from app.parsing.detector import MUPDF_LOCK, inspect_pdf
 from app.parsing.layout import ParsedBlock, enrich_formulas_with_vlm, parse_vector_page
 from app.parsing.ocr import parse_scanned_pdf
 from app.parsing.structure import (
     assign_block_sections,
     build_section_tree,
+    canonicalize_paper_title,
     extract_metadata,
     parse_references_and_links,
 )
@@ -30,13 +33,22 @@ _PAPER_LOCKS_GUARD = threading.Lock()
 _PAPER_LOCKS: dict[int, threading.Lock] = {}
 
 
-def _get_paper_lock(paper_id: int) -> threading.Lock:
+def get_paper_lock(paper_id: int) -> threading.Lock:
     with _PAPER_LOCKS_GUARD:
         lk = _PAPER_LOCKS.get(paper_id)
         if lk is None:
             lk = threading.Lock()
             _PAPER_LOCKS[paper_id] = lk
         return lk
+
+
+def release_paper_lock(paper_id: int) -> None:
+    """删除文献后释放进程内锁条目，避免字典无界增长。"""
+    with _PAPER_LOCKS_GUARD:
+        _PAPER_LOCKS.pop(paper_id, None)
+
+
+_get_paper_lock = get_paper_lock
 
 # 模块3 RAG 分块索引回调（阶段3注册，解耦解析与检索）
 _index_hook: Callable[[Session, int], None] | None = None
@@ -47,8 +59,10 @@ def register_index_hook(fn: Callable[[Session, int], None]) -> None:
     _index_hook = fn
 
 
-def _paper_assets_dir(paper_id: int) -> Path:
+def _paper_assets_dir(paper_id: int, *, clear: bool = False) -> Path:
     d = settings.data_path / "papers" / str(paper_id) / "assets"
+    if clear and d.exists():
+        shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -59,11 +73,24 @@ def parse_paper(
     progress_cb: Callable[[float, str], None] | None = None,
     enable_vlm_formulas: bool = True,
 ) -> dict:
-    """执行完整解析流程并持久化到数据库（同文献串行锁 + MuPDF 线程安全保护）。"""
-    with _get_paper_lock(paper_id):
-        return _parse_paper_impl(
-            paper_id, progress_cb=progress_cb, enable_vlm_formulas=enable_vlm_formulas
-        )
+    """执行完整解析流程并持久化到数据库（同文献串行锁 + 异常兜底写回 failed + MuPDF 线程安全保护）。"""
+    with get_paper_lock(paper_id):
+        try:
+            return _parse_paper_impl(
+                paper_id, progress_cb=progress_cb, enable_vlm_formulas=enable_vlm_formulas
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.exception("文献 %d 解析异常，写回 failed 状态", paper_id)
+            try:
+                with SessionLocal() as db:
+                    p = db.get(Paper, paper_id)
+                    if p:
+                        p.status = "failed"
+                        p.status_msg = f"解析失败: {str(exc)[:260]}"
+                        db.commit()
+            except Exception:  # noqa: BLE001
+                log.exception("写回文献 %d failed 状态失败", paper_id)
+            raise
 
 
 def _parse_paper_impl(
@@ -72,6 +99,7 @@ def _parse_paper_impl(
     progress_cb: Callable[[float, str], None] | None = None,
     enable_vlm_formulas: bool = True,
 ) -> dict:
+    parse_start = time.time()
 
     def _report(pct: float, msg: str) -> None:
         with SessionLocal() as s:
@@ -95,7 +123,13 @@ def _parse_paper_impl(
         db.commit()
 
     profile = inspect_pdf(pdf_path, filename)
-    assets_dir = _paper_assets_dir(paper_id)
+    assets_dir = _paper_assets_dir(paper_id, clear=True)
+    try:
+        from app.api.reader import invalidate_fig_bbox_cache
+
+        invalidate_fig_bbox_cache(str(pdf_path))
+    except Exception:  # noqa: BLE001
+        pass
 
     _report(
         8.0,
@@ -153,6 +187,7 @@ def _parse_paper_impl(
         paper = db.get(Paper, paper_id)
         if not paper:
             return {}
+        db.query(Translation).filter(Translation.paper_id == paper_id).delete()
         db.query(Block).filter(Block.paper_id == paper_id).delete()
         db.query(Section).filter(Section.paper_id == paper_id).delete()
         db.query(Reference).filter(Reference.paper_id == paper_id).delete()
@@ -219,28 +254,70 @@ def _parse_paper_impl(
                 )
             )
 
-        # 更新 Paper 元数据与指纹
-        paper.title = meta.title or paper.title or Path(filename).stem
-        paper.authors = meta.authors
-        paper.affiliations = meta.affiliations
-        paper.abstract = meta.abstract
-        paper.keywords = meta.keywords
-        paper.year = meta.year or paper.year
-        paper.venue = meta.venue or paper.venue
-        if profile.arxiv_id:
+        # 更新 Paper 元数据与指纹（保留用户手动锁定的元数据及外部导入的高质量元数据，防止空回退覆盖）
+        old_stats = dict(paper.stats or {})
+        meta_locked = bool(old_stats.get("meta_locked"))
+        stem = Path(filename).stem
+        if not meta_locked:
+            if meta.title and (not paper.title or paper.title == stem):
+                paper.title = meta.title
+            elif not paper.title:
+                paper.title = canonicalize_paper_title(stem)
+            if meta.authors:
+                paper.authors = meta.authors
+            if meta.affiliations:
+                paper.affiliations = meta.affiliations
+            if meta.abstract and (not paper.abstract or len(meta.abstract) > len(paper.abstract)):
+                paper.abstract = meta.abstract
+            if meta.keywords and not paper.keywords:
+                paper.keywords = meta.keywords
+            if not paper.year and meta.year:
+                paper.year = meta.year
+            elif meta.year and not paper.venue:
+                paper.year = meta.year
+            if not paper.venue and meta.venue:
+                paper.venue = meta.venue
+            if not paper.doi and meta.doi:
+                paper.doi = meta.doi
+            if not paper.github_url and meta.github_url:
+                paper.github_url = meta.github_url
+        else:
+            # 即使用户锁定核心元数据，仍为留空字段温和补全
+            if not paper.authors and meta.authors:
+                paper.authors = meta.authors
+            if not paper.abstract and meta.abstract:
+                paper.abstract = meta.abstract
+            if not paper.doi and meta.doi:
+                paper.doi = meta.doi
+            if not paper.github_url and meta.github_url:
+                paper.github_url = meta.github_url
+
+        if profile.arxiv_id and not paper.arxiv_id:
             paper.arxiv_id = profile.arxiv_id
-        if profile.version:
+        if profile.version and not paper.version:
             paper.version = profile.version
-        if profile.pub_date:
+        if profile.pub_date and not paper.pub_date:
             paper.pub_date = profile.pub_date
         paper.page_count = profile.page_count
         paper.has_text_layer = profile.has_text_layer
         paper.doc_type = profile.doc_type
 
-        sample_text = "\n".join(b.content for b in all_blocks[:60])
+        # 与 dedup/service.py 统一 MinHash 文本采样口径，消除同文档相似度口径漂移
         if not paper.fingerprint:
-            paper.fingerprint = compute_minhash(sample_text)
+            qtxt = extract_quick_text(pdf_path) if pdf_path.exists() else ""
+            if len(qtxt.strip()) < 40:
+                qtxt = "\n".join(b.content for b in all_blocks[:60])
+            paper.fingerprint = compute_minhash(qtxt)
 
+        parse_mode = (
+            "scanned_ocr"
+            if not profile.has_text_layer
+            else "long_book_stream"
+            if profile.is_long_doc
+            else "vector_double_col"
+            if profile.layout_columns == 2
+            else "vector_single_col"
+        )
         stats = {
             "sections": len(sections),
             "blocks": len(all_blocks),
@@ -249,19 +326,31 @@ def _parse_paper_impl(
             "formulas": sum(1 for b in all_blocks if b.type == "formula"),
             "references": len(refs),
             "has_appendix": any(s.kind == "appendix" for s in sections),
+            "parse_mode": parse_mode,
+            "layout_columns": profile.layout_columns,
+            "parse_duration_s": round(time.time() - parse_start, 1),
         }
+        # 保留用户阅读状态、星标、锁定标记与已缓存 GitHub 可复现性报告
+        for keep_key in ("read_status", "starred", "last_page", "meta_locked", "reproducibility", "repro_score", "repro_grade"):
+            if keep_key in old_stats:
+                stats[keep_key] = old_stats[keep_key]
         paper.stats = stats
-        paper.status = "ready"
-        paper.progress = 90.0 if _index_hook else 100.0
-        paper.status_msg = "正在构建检索索引" if _index_hook else "解析完成"
-        db.commit()
-
         if _index_hook:
+            paper.status = "indexing"
+            paper.progress = 88.0
+            paper.status_msg = "正在构建混合检索索引"
+            db.commit()
             _index_hook(db, paper_id)
             paper = db.get(Paper, paper_id)
             if paper:
+                paper.status = "ready"
                 paper.progress = 100.0
                 paper.status_msg = "解析与索引完成"
                 db.commit()
+        else:
+            paper.status = "ready"
+            paper.progress = 100.0
+            paper.status_msg = "解析完成"
+            db.commit()
 
     return {"paper_id": paper_id, "stats": stats}

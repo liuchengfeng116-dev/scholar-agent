@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,14 +15,15 @@ from fastapi.testclient import TestClient
 def nat_client(tmp_path_factory):
     tmp_dir: Path = tmp_path_factory.mktemp("scholar_nat_data")
     os.environ["DATA_DIR"] = str(tmp_dir)
-    os.environ["DATABASE_URL"] = f"sqlite:///{(tmp_dir / 'nat.db').as_posix()}"
-    os.environ["JWT_SECRET"] = "test-secret-for-national-pytest"
-    os.environ["REVIEWER_USERNAME"] = "reviewer"
-    os.environ["REVIEWER_PASSWORD"] = "Test-Pass-2026"
+    if "app.db.session" not in sys.modules:
+        os.environ["DATABASE_URL"] = f"sqlite:///{(tmp_dir / 'nat.db').as_posix()}"
+        os.environ["JWT_SECRET"] = "test-secret-for-national-pytest"
+        os.environ["REVIEWER_USERNAME"] = "reviewer"
+        os.environ["REVIEWER_PASSWORD"] = "Test-Pass-2026"
 
-    from app.core.config import get_settings
+        from app.core.config import get_settings
 
-    get_settings.cache_clear()
+        get_settings.cache_clear()
     from app.main import app
 
     with TestClient(app) as c:
@@ -88,21 +89,52 @@ def test_sse_token_level_streaming(nat_client: TestClient):
 
 
 def test_csv_to_tikz_pgfplots_and_mermaid():
-    from app.copilot.service import _df_to_mermaid_chart, _df_to_tikz_pgfplots
-
-    df = pd.DataFrame(
-        {
-            "Model": ["Transformer", "BERT", "ScholarAgent"],
-            "BLEU": [28.4, 31.2, 34.6],
-            "Speed": [1.0, 1.2, 1.5],
-        }
+    from app.copilot.charts import (
+        build_latex_table,
+        build_mermaid_chart,
+        build_tikz_pgfplots,
+        parse_scientific_csv,
     )
-    tikz = _df_to_tikz_pgfplots(df, "bar", "Benchmark Comparison")
+
+    csv_bytes = (
+        "Model,BLEU,Speed\n"
+        "Transformer,28.4 ± 0.3,1.0\n"
+        "BERT,31.2 ± 0.2,1.2\n"
+        "ScholarAgent,34.6 ± 0.1,1.5\n"
+    ).encode()
+    parsed = parse_scientific_csv(csv_bytes)
+    assert "BLEU" in parsed["numeric_cols"]
+    assert "BLEU" in parsed["has_std_cols"]
+
+    tikz = build_tikz_pgfplots(
+        parsed,
+        chart_type="bar",
+        title="Benchmark Comparison",
+        selected_metrics=["BLEU", "Speed"],
+        normalize=False,
+    )
     assert "\\begin{tikzpicture}" in tikz
     assert "\\begin{axis}" in tikz
     assert "\\addplot" in tikz
 
-    mmd = _df_to_mermaid_chart(df, "bar", "Benchmark Comparison")
+    mmd = build_mermaid_chart(
+        parsed,
+        chart_type="bar",
+        title="Benchmark Comparison",
+        selected_metrics=["BLEU", "Speed"],
+        normalize=False,
+    )
     assert mmd.startswith("xychart-beta")
     assert '"Transformer"' in mmd
     assert "bar [" in mmd
+
+    latex_tbl = build_latex_table(
+        parsed,
+        title="Benchmark Results",
+        selected_metrics=["BLEU", "Speed"],
+        lower_better_cols=[],
+    )
+    assert "\\toprule" in latex_tbl
+    assert "\\midrule" in latex_tbl
+    # 仅测试纯函数时不导入 app.main，但若同进程后续有 test_stage1.py，fixture 里会正常初始化
+    assert "\\bottomrule" in latex_tbl

@@ -20,7 +20,7 @@ from app.llm import client as llm
 log = logging.getLogger(__name__)
 
 _ARXIV_VER_RE = re.compile(r"arXiv:\s*(\d{4}\.\d{4,5})(v\d+)?", re.I)
-_FILE_ARXIV_RE = re.compile(r"(\d{4}\.\d{4,5})(v\d+)?")
+_FILE_ARXIV_RE = re.compile(r"(?<!\d)((?:0[7-9]|[12]\d)(?:0[1-9]|1[0-2])\.\d{4,5})(v\d+)?(?!\d)")
 _DATE_RE = re.compile(r"\b(\d{1,2}\s+[A-Z][a-z]{2}\s+20\d{2})\b")
 _WORD_RE = re.compile(r"[a-zA-Z0-9\u4e00-\u9fff]+")
 
@@ -130,6 +130,25 @@ def _full_pdf_text(pdf_path: Path, max_pages: int = 40) -> str:
             doc.close()
 
 
+def _quick_candidate_excerpt(db: Session, paper: Paper) -> str:
+    """快速从数据库获取候选论文的标题、摘要与前 4 个正文块，避免去重阶段反复打开 40 页大 PDF。"""
+    parts: list[str] = []
+    if paper.title:
+        parts.append(paper.title)
+    if paper.abstract:
+        parts.append(paper.abstract)
+    if len("\n".join(parts)) < 600:
+        blocks = (
+            db.query(Block)
+            .filter(Block.paper_id == paper.id, Block.type == "text")
+            .order_by(Block.page.asc(), Block.order.asc())
+            .limit(4)
+            .all()
+        )
+        parts.extend(b.content for b in blocks if b.content)
+    return "\n".join(parts)[:1800]
+
+
 def _existing_paper_text(db: Session, paper: Paper) -> str:
     p = Path(paper.file_path)
     if p.exists():
@@ -143,6 +162,109 @@ def _existing_paper_text(db: Session, paper: Paper) -> str:
         .all()
     )
     return "\n".join(b.content for b in blocks if b.content)
+
+
+def _classify_diff_tag(text: str) -> str:
+    low = text.lower()
+    if any(k in low for k in ("bleu", "accuracy", "f1", "perplexity", "ppl", "gpu", "tpu", "p100", "v100", "table")) or re.search(r"\d+\.\d+%?", text):
+        return "指标/数值"
+    if re.search(r"arxiv:\s*\d{4}\.\d{4,5}", low) or re.search(r"\bv\d+\b", low) or re.search(r"\b20\d{2}\b", text):
+        return "版本/日期"
+    if any(k in low for k in ("google", "copyright", "equal contribution", "permission", "acknowledg", "author", "work performed")):
+        return "作者/声明"
+    return "正文修订"
+
+
+def _is_meaningful_diff_line(line: str) -> bool:
+    s = (line or "").strip()
+    if len(s) < 6:
+        return False
+    if re.fullmatch(r"[\d\s\.\-\(\)\[\]]+", s):
+        return False
+    return True
+
+
+def build_structured_diff(
+    old_text: str,
+    new_text: str,
+    old_paper: Paper | None,
+    new_paper: Paper | None,
+) -> dict:
+    """生成结构化版本 Diff（用于前端红绿对照视图与指标/声明变化高亮）。"""
+    meta_compare = {
+        "old_version": (old_paper.version or "") if old_paper else "",
+        "new_version": (new_paper.version or "") if new_paper else "",
+        "old_date": (old_paper.pub_date or "") if old_paper else "",
+        "new_date": (new_paper.pub_date or "") if new_paper else "",
+        "old_pages": (old_paper.page_count or 0) if old_paper else 0,
+        "new_pages": (new_paper.page_count or 0) if new_paper else 0,
+        "old_github": (old_paper.github_url or "") if old_paper else "",
+        "new_github": (new_paper.github_url or "") if new_paper else "",
+    }
+    lines_a = [ln.strip() for ln in (old_text or "").splitlines() if ln.strip()]
+    lines_b = [ln.strip() for ln in (new_text or "").splitlines() if ln.strip()]
+    removed_all: list[str] = []
+    added_all: list[str] = []
+    for ln in difflib.unified_diff(lines_a, lines_b, n=0):
+        if ln.startswith(("+++", "---", "@@")):
+            continue
+        if ln.startswith("-"):
+            cand = ln[1:].strip()
+            if _is_meaningful_diff_line(cand):
+                removed_all.append(cand[:180])
+        elif ln.startswith("+"):
+            cand = ln[1:].strip()
+            if _is_meaningful_diff_line(cand):
+                added_all.append(cand[:180])
+
+    # 按标签或文本相似度配对最有价值的指标/版本/声明变化（最多 8 条）
+    metric_changes: list[dict] = []
+    used_add: set[int] = set()
+    key_pat = re.compile(r"(bleu|accuracy|f1|ppl|perplexity|gpu|arxiv:|google|copyright|equal contribution|table\s*\d|\d+\.\d+)", re.I)
+
+    for rem in removed_all:
+        if len(metric_changes) >= 8:
+            break
+        if not key_pat.search(rem):
+            continue
+        best_j = -1
+        best_sim = 0.0
+        for j, add in enumerate(added_all):
+            if j in used_add:
+                continue
+            sim = fuzz.ratio(rem.lower(), add.lower())
+            if sim > best_sim:
+                best_sim = sim
+                best_j = j
+        if best_j >= 0 and best_sim >= 38:
+            used_add.add(best_j)
+            metric_changes.append(
+                {
+                    "tag": _classify_diff_tag(rem + " " + added_all[best_j]),
+                    "before": rem,
+                    "after": added_all[best_j],
+                }
+            )
+        else:
+            metric_changes.append({"tag": _classify_diff_tag(rem), "before": rem, "after": ""})
+
+    if len(metric_changes) < 8:
+        for j, add in enumerate(added_all):
+            if len(metric_changes) >= 8:
+                break
+            if j in used_add or not key_pat.search(add):
+                continue
+            metric_changes.append({"tag": _classify_diff_tag(add), "before": "", "after": add})
+
+    return {
+        "exact_match": not removed_all and not added_all,
+        "added_count": len(added_all),
+        "removed_count": len(removed_all),
+        "metric_changes": metric_changes,
+        "removed_samples": removed_all[:6],
+        "added_samples": added_all[:6],
+        "meta_compare": meta_compare,
+    }
 
 
 def summarize_revision_diff(
@@ -185,13 +307,85 @@ def summarize_revision_diff(
         return f"共检测到 {len(removed)} 处删改、{len(added)} 处新增（详见版本对比）。"
 
 
+def _hydrate_dup_preview(new_paper: Paper, existing: Paper) -> None:
+    """用库内已有文献的标题/作者/年份回填待审重复文献预览，避免列表显示裸文件名与空元数据。"""
+    stem = Path(new_paper.filename or "").stem
+    if existing.title and (not new_paper.title or new_paper.title == stem):
+        new_paper.title = existing.title
+    if not new_paper.authors and existing.authors:
+        new_paper.authors = existing.authors
+    if not new_paper.year and existing.year:
+        new_paper.year = existing.year
+    if not new_paper.venue and existing.venue:
+        new_paper.venue = existing.venue
+
+
 def detect_duplicate(
     db: Session,
     user_id: int,
     new_paper: Paper,
     pdf_path: Path,
 ) -> DuplicateRecord | None:
-    """基于语义内容与指纹检测重复论文，并生成版本建议与修订差异总结。"""
+    """基于文件哈希 O(1) 精确查重 + 语义内容与指纹检测重复论文，并生成版本建议与修订差异总结。"""
+    # 1. O(1) SHA-256 精确哈希去重：完全相同二进制 PDF 秒判，免除冗余 OCR / Embedding / difflib
+    if new_paper.file_hash:
+        exact = (
+            db.query(Paper)
+            .filter(
+                Paper.owner_id == user_id,
+                Paper.id != new_paper.id,
+                Paper.file_hash == new_paper.file_hash,
+                Paper.status.in_(["ready", "uploaded", "parsing", "indexing"]),
+            )
+            .order_by(Paper.id.asc())
+            .first()
+        )
+        if exact:
+            _hydrate_dup_preview(new_paper, exact)
+            if exact.arxiv_id and not new_paper.arxiv_id:
+                new_paper.arxiv_id = exact.arxiv_id
+            if exact.version and not new_paper.version:
+                new_paper.version = exact.version
+            ver_tag = exact.version or "同一版本"
+            rec = DuplicateRecord(
+                new_paper_id=new_paper.id,
+                existing_paper_id=exact.id,
+                text_similarity=1.0,
+                semantic_similarity=1.0,
+                suggestion="keep_existing",
+                suggestion_reason=(
+                    f"检测到与库中现有文献完全相同的 PDF 文件（SHA-256 哈希一致，版本：{ver_tag}），"
+                    "无需重复入库，建议直接保留现有版本。"
+                ),
+                diff_summary="两份 PDF 文件二进制内容完全一致（100% 相同），未发现任何正文或排版差异。",
+                decision="pending",
+            )
+            diff_detail = {
+                "exact_match": True,
+                "added_count": 0,
+                "removed_count": 0,
+                "metric_changes": [],
+                "removed_samples": [],
+                "added_samples": [],
+                "meta_compare": {
+                    "old_version": exact.version or "",
+                    "new_version": new_paper.version or "",
+                    "old_date": exact.pub_date or "",
+                    "new_date": new_paper.pub_date or "",
+                    "old_pages": exact.page_count or 0,
+                    "new_pages": new_paper.page_count or 0,
+                    "old_github": exact.github_url or "",
+                    "new_github": new_paper.github_url or "",
+                },
+            }
+            new_paper.stats = {**(new_paper.stats or {}), "dedup_diff": diff_detail}
+            new_paper.status = "duplicate_pending"
+            new_paper.status_msg = "检测到完全重复的 PDF 文件，等待版本处理决策"
+            db.add(rec)
+            db.commit()
+            db.refresh(rec)
+            return rec
+
     quick_text = extract_quick_text(pdf_path)
     if len(quick_text.strip()) < 40:
         return None
@@ -209,9 +403,14 @@ def detect_duplicate(
     # 第一行大概率为标题或声明，取前几行做标题模糊辅助匹配
     first_lines = " ".join(quick_text.splitlines()[:4])[:220]
 
+    # 纳入正在解析中的同用户文献，防止批量并发上传同文穿透去重
     candidates = (
         db.query(Paper)
-        .filter(Paper.owner_id == user_id, Paper.id != new_paper.id, Paper.status == "ready")
+        .filter(
+            Paper.owner_id == user_id,
+            Paper.id != new_paper.id,
+            Paper.status.in_(["ready", "uploaded", "parsing", "indexing"]),
+        )
         .all()
     )
     if not candidates:
@@ -221,13 +420,15 @@ def detect_duplicate(
     best_paper: Paper | None = None
     best_text_sim = 0.0
     best_sem_sim = 0.0
+    best_score = 0.0
 
     # 仅对 MinHash / 标题 / arXiv ID 疑似重合的候选调用 Embedding，降低成本与延迟
     shortlist: list[tuple[Paper, float, bool]] = []
     for cand in candidates:
         jac = minhash_jaccard(new_sig, cand.fingerprint or [])
         same_arxiv = bool(new_paper.arxiv_id and cand.arxiv_id and new_paper.arxiv_id == cand.arxiv_id)
-        title_hit = bool(cand.title and fuzz.partial_ratio(cand.title.lower(), first_lines.lower()) >= 85)
+        ctitle = (cand.title or "").strip()
+        title_hit = bool(len(ctitle) >= 12 and fuzz.partial_ratio(ctitle.lower(), first_lines.lower()) >= 85)
         if jac >= 0.25 or same_arxiv or title_hit:
             shortlist.append((cand, jac, same_arxiv))
 
@@ -235,11 +436,11 @@ def detect_duplicate(
         db.commit()
         return None
 
-    # 批量计算语义向量相似度
+    # 批量计算语义向量相似度（仅读取 DB 轻量摘要与前段，避免磁盘 IO 放大）
     new_excerpt = quick_text[:1800]
     cand_excerpts: list[str] = []
     for cand, _, _ in shortlist:
-        ctext = _existing_paper_text(db, cand)[:1800] or f"{cand.title}\n{cand.abstract}"
+        ctext = _quick_candidate_excerpt(db, cand) or f"{cand.title}\n{cand.abstract}"
         cand_excerpts.append(ctext)
 
     sem_scores: list[float] = [0.0] * len(shortlist)
@@ -252,11 +453,11 @@ def detect_duplicate(
 
     for (cand, jac, same_arxiv), sem in zip(shortlist, sem_scores, strict=False):
         score = max(jac, sem) + (0.2 if same_arxiv else 0.0)
-        best_score = max(best_text_sim, best_sem_sim)
         if score > best_score and (jac >= 0.40 or sem >= 0.84 or same_arxiv):
             best_paper = cand
             best_text_sim = jac
             best_sem_sim = sem
+            best_score = score
 
     if not best_paper:
         db.commit()
@@ -265,6 +466,19 @@ def detect_duplicate(
     # 判定版本新旧与建议
     old_v = int(best_paper.version[1:]) if best_paper.version.startswith("v") and best_paper.version[1:].isdigit() else 0
     new_v = ver_info["version_num"]
+
+    old_full = _existing_paper_text(db, best_paper)
+    new_full = _full_pdf_text(pdf_path) or quick_text
+    old_label = f"库中版本({best_paper.version or best_paper.filename})"
+    new_label = f"新上传版本({new_paper.version or new_paper.filename})"
+    diff_summary = summarize_revision_diff(old_full, new_full, old_label, new_label)
+    diff_detail = build_structured_diff(old_full, new_full, best_paper, new_paper)
+    new_paper.stats = {**(new_paper.stats or {}), "dedup_diff": diff_detail}
+
+    # 若全文比对完全无文本差异，对齐 text_similarity 为 1.0，杜绝“63%重合 vs 正文完全一致”矛盾
+    if "正文内容完全一致" in diff_summary:
+        best_text_sim = 1.0
+        best_sem_sim = max(best_sem_sim, 1.0)
 
     if old_v and new_v:
         if old_v > new_v:
@@ -286,12 +500,7 @@ def detect_duplicate(
         suggestion = "keep_existing"
         reason = "检测到正文语义内容高度重合，建议保留库中已解析版本或选择覆盖。"
 
-    old_full = _existing_paper_text(db, best_paper)
-    new_full = _full_pdf_text(pdf_path) or quick_text
-    old_label = f"库中版本({best_paper.version or best_paper.filename})"
-    new_label = f"新上传版本({new_paper.version or new_paper.filename})"
-    diff_summary = summarize_revision_diff(old_full, new_full, old_label, new_label)
-
+    _hydrate_dup_preview(new_paper, best_paper)
     rec = DuplicateRecord(
         new_paper_id=new_paper.id,
         existing_paper_id=best_paper.id,

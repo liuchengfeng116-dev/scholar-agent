@@ -11,7 +11,20 @@ from app.db.session import SessionLocal
 
 log = logging.getLogger(__name__)
 
-_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="scholar-task")
+# 重型计算池（PDF 解析 / OCR）与 IO 轻量池（翻译 / 抓取 / 异步记忆）隔离，避免长文档解析饿死轻任务
+_heavy_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="scholar-heavy")
+_io_pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="scholar-io")
+
+
+def run_background(fn: Callable[[], None]) -> None:
+    """无持久化任务记录的轻量异步后台执行（如对话记忆提炼、摘要压缩）。"""
+    def _safe() -> None:
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            log.debug("后台轻量异步任务跳过", exc_info=True)
+
+    _io_pool.submit(_safe)
 
 
 def create_task(task_type: str, user_id: int | None, payload: dict | None = None) -> int:
@@ -59,5 +72,6 @@ def submit(task_type: str, user_id: int | None, fn: Callable[[int], dict], paylo
             log.exception("后台任务 %s(%d) 失败", task_type, task_id)
             update_task(task_id, status="failed", message=f"失败: {e}")
 
-    _pool.submit(_runner)
+    pool = _heavy_pool if task_type in ("parse_paper", "ocr_paper") else _io_pool
+    pool.submit(_runner)
     return task_id

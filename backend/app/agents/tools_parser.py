@@ -17,6 +17,8 @@ from app.db.models import Block, Paper, Section
     },
 )
 def get_paper_outline(ctx: AgentContext, paper_id: int) -> dict:
+    if ctx.paper_ids and paper_id not in set(ctx.paper_ids):
+        return {"error": f"论文 {paper_id} 不在当前会话限定的检索范围内"}
     p = ctx.db.query(Paper).filter(Paper.id == paper_id, Paper.owner_id == ctx.user_id).first()
     if not p:
         return {"error": f"论文 {paper_id} 不存在"}
@@ -73,6 +75,8 @@ def get_paper_outline(ctx: AgentContext, paper_id: int) -> dict:
     },
 )
 def get_paper_tables_and_formulas(ctx: AgentContext, paper_id: int, kind: str = "all") -> list[dict]:
+    if ctx.paper_ids and paper_id not in set(ctx.paper_ids):
+        return [{"error": f"论文 {paper_id} 不在当前会话限定的检索范围内"}]
     p = ctx.db.query(Paper).filter(Paper.id == paper_id, Paper.owner_id == ctx.user_id).first()
     if not p:
         return [{"error": f"论文 {paper_id} 不存在"}]
