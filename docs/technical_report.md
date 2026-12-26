@@ -16,7 +16,7 @@
 3. **通用大模型的“黑盒”与学术幻觉缺陷**：直接向通用对话模型提问常出现编造超参数数值、张冠李戴参考文献（“幻觉引用”）、缺乏原文位置可核验性以及推理与 Prompt 调用过程不可审计等致命问题，难以满足严肃学术研究的严谨性要求。
 
 ### 1.2 项目定位与总体目标
-**ScholarAgent（智研助手）** 围绕科研人员「文献获取 → 解析管理 → 精读翻译 → 问答推理 → 图谱综述 → 写作绘图」的全生命周期需求，从 0 到 1 设计并实现了一款全栈式、白盒化、具备自主任务规划（Task Planning）、短长期记忆（Memory）、11 项受控工具调用（Function Calling）、多智能体协同（Multi-Agent Collaboration）与全链路 Prompt 可审计能力的科研助手平台。
+**ScholarAgent（智研助手）** 围绕科研人员「文献获取 → 专题隔离 → 解析查重 → 精读翻译 → 问答推理 → 图谱综述 → 写作绘图」的全生命周期需求，从 0 到 1 设计并实现了一款全栈式、白盒化、具备自主任务规划（Task Planning + Gap 动态重规划）、短长期记忆（Memory）、**12 项受控工具调用（Function Calling）**、多智能体协同（Multi-Agent Collaboration）与 **3 页签全链路审计台账** 的科研助手平台。
 
 系统核心建设目标包括：
 - **输入素材可审查**：原生兼容标准单/双栏矢量学术论文、无原生文本层的图像扫描 PDF 以及 500 页以上超长篇幅教材。
@@ -34,10 +34,10 @@
 |---|---|---|
 | **G1 多模态解析** | 稳定处理单/双栏矢量论文、图像扫描件 PDF 及百页级长文档 | `app/parsing/detector.py` 自动探测文本层与页数，分流走矢量版面解析、并发 VLM OCR 与 541 页分批流式管线 |
 | **G2 抗幻觉溯源** | 混合检索合理，细粒度内容具备精准原文出处锚点与缺失拒答 | `BM25 + Chroma 向量 + RRF + gte-rerank-v2` 三级神经重排；所有 `Chunk` 绑定 `(page, bbox)`；`Critic` 逐句核查 |
-| **G3 智能体深度** | 高可用 Task Planning、Memory、Function Calling、Guardrails | 自研 `Orchestrator`、`Planner`（含空回重规划）、双层 `Memory`、11 个 `@tool` 注册工具及 Token 级 SSE 流式推送 |
-| **G4 场景创新性** | 图论挖掘基石节点、Future Work 去伪、语义去重、双向同步阅读 | 21 篇论文 77 边 `PageRank` 拓扑图、修订点 Diff、GitHub 易复现加权、`[11]` 悬停预览双向跳转与双语联动滚动 |
-| **G5 全栈鲁棒性** | 模块解耦、Docker 可复现配置、大图谱与长 PDF 渲染及错误边界 | 多阶段 `Dockerfile` + `docker-compose.yml`、单端口 SPA 托管、React `ErrorBoundary`、20+ 节点邻接聚焦图谱 |
-| **G6 可审计闭环** | 通过扫描件、CSV 转 TikZ/Mermaid 等全部测试项，具备 Prompt 审计 | AST 安全沙箱同步输出三维雷达图、`Booktabs`、`TikZ/PGFPlots` 与 `Mermaid`；内置全链路 `Prompt 审计台账` |
+| **G3 智能体深度** | 高可用 Task Planning、Memory、Function Calling、Guardrails | 自研 `Orchestrator`、`Planner`（含空回与缺口重规划）、双层 `Memory`、**12 个 `@tool` 注册工具**、**5 层学术安全 Guardrails** 与 Token 级 SSE 流式推送 |
+| **G4 场景创新性** | 图论挖掘基石节点、Future Work 去伪、语义去重、双向同步阅读 | 26 篇图谱 v3（等比正圆 4 布局 + 年份色）、`v1/v7` 红绿结构化 Diff、**GitHub 4 维复现评分**、**全局研究专题多课题隔离**、拖拽分栏联动滚动与 `[11]` 返回栈 |
+| **G5 全栈鲁棒性** | 模块解耦、Docker 可复现配置、大图谱与长 PDF 渲染及错误边界 | 多阶段 `Dockerfile` + `docker-compose.yml`、单端口 SPA 托管、React `ErrorBoundary`、541 页长书 17ms 懒加载、15 页扫描件 OCR 实测 |
+| **G6 可审计闭环** | 通过扫描件、CSV 转 TikZ/Mermaid 等全部测试项，具备 Prompt 审计 | AST 安全沙箱同步输出三维雷达图、`Booktabs`、`TikZ/PGFPlots` 与 `Mermaid`；内置 **3 页签实时审计台账**（Prompt/Guardrails/工具总线） |
 
 ### 2.2 六大命题功能模块需求拆解
 1. **模块一 · PDF 文件管理与多模态细粒度解析**
@@ -68,7 +68,7 @@
 ## 第三章 系统架构设计
 
 ### 3.1 总体五层解耦架构
-为兼顾科研场景的高可观测性、复杂耗时长任务的非阻塞体验以及无本地独立 GPU 环境下的高复现性，系统采用前后端分离与 Multi-Agent 分层解耦架构，代码库包含 **55 个后端 Python 模块（8,042 行）** 与 **14 个前端 TypeScript/React 核心模块（3,909 行）**。
+为兼顾科研场景的高可观测性、多研究方向零串台隔离以及无本地独立 GPU 环境下的高复现性，系统采用前后端分离、**黄金 4·4·4 科研工作台**与 Multi-Agent 分层解耦架构：后端包含 `collections.py` 研究专题层、`guardrails.py` 5 层安全护栏、`reproducibility.py` GitHub 复现评估、`frontier_engine.py` 4 维前沿追踪、`idea_engine.py` 选题灵感工作坊及 `charts.py` / `outline.py` / `polish.py` 四大独立写作引擎；前端以水生鹅卵石毛玻璃视觉体系呈现并配备全局专题切换器。
 
 ![ScholarAgent 全栈系统架构图](arch_diagram.png)
 
@@ -86,16 +86,16 @@
 
 | 核心目录 / 模块 | 核心数据表 / 关键符号 | 核心功能职责 |
 |---|---|---|
-| `backend/app/db/models.py` | `User`, `Paper`, `DuplicateRecord`, `Section`, `Block`, `Reference` | 文献库管理、去重决策记录、1–3 级标题树、坐标版面块及双向引用上下文 `cite_contexts` |
+| `backend/app/db/models.py` | `User`, `Paper`, `Collection`, `CollectionPaper`, `DuplicateRecord`, `Section`, `Block`, `Reference` | 多课题研究专题分组（一文多组/删组不删文）、去重决策、1–3 级标题树、坐标版面块及双向引用上下文 |
 | `backend/app/db/models.py` | `Chunk`, `Translation`, `Conversation`, `Message`, `Memory` | 结构感知检索分块、中英对照块级译文、多轮会话、执行轨迹 `trace` 与长期偏好记忆 |
 | `backend/app/db/models.py` | `ArxivPaper`, `Recommendation`, `CitationGraph`, `Task` | Sickle 追踪缓存、个性化推荐分数明细与点赞反馈、图论拓扑与综述数据、异步任务进度 |
 | `backend/app/llm/client.py` | `chat_stream_with_tools`, `rerank`, `prompt_audit_log`, `get_audit_report` | OpenAI 兼容异构路由、工具流式与 Token 实时回调、`gte-rerank-v2` 重排及全链路 Prompt 审计台账 |
 | `backend/app/parsing/` | `detector.py`, `layout.py`, `ocr.py`, `structure.py`, `pipeline.py` | 文本层探测与 `MUPDF_LOCK` 并发保护、双栏排序、表格/图片/公式抽取、三种参考文献格式解析 |
 | `backend/app/rag/` | `chunker.py`, `retriever.py` | 表格/公式防切碎分块、希腊字母规范化、BM25 + Chroma + RRF + `gte-rerank-v2` 三级重排与多文均衡 |
-| `backend/app/agents/` | `orchestrator.py`, `planner.py`, `memory.py`, `critic.py`, `guardrails.py` | 意图规划、Re-plan 重规划、滚动摘要压缩、11 个 `@tool` 注册、Token 流式合成与 Critic 逐句核验 |
-| `backend/app/scout/` & `graph/` | `scout/service.py`, `graph/service.py` | 含金量 0–100 评分、Sickle 追踪、GitHub 加权；20+ 文有向引用图、PageRank 基石挖掘与 Future Work 去伪 |
-| `backend/app/copilot/` | `service.py`, `sandbox.py` | Crossref 实名文献池写作、4 种架构图源码、AST 安全沙箱、三维雷达图及 CSV 转 `TikZ`/`Mermaid` |
-| `frontend/src/components/` | `LibraryView`, `ReaderView`, `AgentChatView`, `GraphView`, `CopilotView`, `PromptAuditDrawer`, `ErrorBoundary` | 六大科研工作台模块、实时流式气泡、Prompt 审计抽屉及组件级异常容错边界 |
+| `backend/app/agents/` | `orchestrator.py`, `planner.py`, `memory.py`, `critic.py`, `guardrails.py` | 意图规划、Gap 动态重规划、并发调度、12 个 `@tool` 注册、5 层学术安全护栏与 Critic 逐句核验 |
+| `backend/app/scout/` & `graph/` & `dedup/` | `frontier_engine.py`, `idea_engine.py`, `graph/service.py`, `reproducibility.py` | 4 维专题隔离前沿追踪、选题压力测试、26 篇等比正圆图谱与前沿去伪、GitHub 4 维可复现性评分 |
+| `backend/app/copilot/` | `charts.py`, `outline.py`, `polish.py`, `sandbox.py` | 实名文献池大纲、4 种架构图、AST 沙箱 3D 雷达/TikZ/Mermaid、LaTeX 护盾中英润色 |
+| `frontend/src/components/` | `LibraryView`, `ReaderView`, `AgentChatView`, `GraphView`, `DiscoverView`, `ScoutView`, `IdeaStudio`, `Outline/Diagram/Chart/PolishStudio`, `PromptAuditDrawer` | 黄金 4·4·4 科研工作台、全局专题切换器、双栏拖拽联动阅读器与 3 页签实时审计抽屉 |
 
 ### 3.3 核心 API 与 Token 级 SSE 协议设计
 前后端通过语义清晰的 RESTful API 与流式协议交互：
@@ -124,9 +124,9 @@
 1. **支持流式 Function Calling 与审计追踪的容错客户端（`backend/app/llm/client.py`）**：
    - 基于 OpenAI 兼容协议封装指数退避重试机制（自动处理 `429` 限流与瞬时网络抖动），并通过调用栈与 `caller_scope` 上下文自动识别调用方智能体角色（`TaskPlanner`、`Orchestrator`、`CriticAgent`、`NeuralReranker` 等），写入线程安全的 200 条环形审计队列 `prompt_audit_log`。
    - 自研 `chat_stream_with_tools()`：在同一轮流式响应中同时重组分片 `delta.tool_calls`（当模型决定继续调工具时静默组装参数）与 `delta.content`（当模型进入最终综合回答轮次时通过 `on_token` 回调将每个增量 Token 即刻推送至前端 SSE 流），兼顾多轮工具编排与毫秒级流式阅读体验。
-2. **11 项受控工具注册与像素级证据绑定（`backend/app/agents/core.py`）**：
-   - 五大专职 Agent 共暴露 **11 个 `@tool` 标准工具**（`search_papers`、`search_single_paper`、`lookup_reference`、`get_paper_outline`、`get_paper_tables_and_formulas`、`search_and_fetch_paper`、`evaluate_reference_quality`、`get_recommended_papers`、`build_and_analyze_citation_graph`、`draft_paper_outline`、`generate_architecture_diagram`）。
-   - 工具返回原文片段时自动经 `ctx.add_evidence(...)` 分配全局递增引用编号 `E1, E2, ...` 并绑定 `(paper_id, page, bbox, section_path)`。
+2. **12 项受控工具注册与 5 层学术安全护栏（`backend/app/agents/core.py` & `guardrails.py`）**：
+   - 五大专职 Agent 共暴露 **12 个 `@tool` 标准工具**（覆盖文献检索、精读大纲、图表公式提取、外部搜文下钻、含金量筛选、前沿推荐、引用图谱构建、论文框架生成与架构绘图），支持并发工具调度与证据自动去重。
+   - **5 层学术安全 Guardrails**：① 中英文 Prompt 注入与 XML 越狱拦截；② 学术造假/代写/抄袭指令拦截；③ API 密钥输出脱敏；④ PDF 间接提示词注入清洗（`sanitize_evidence_text`）；⑤ 越界 `[E#]` 引用锚点清洗与空证据强制拒答。并配备独立遥测环形缓冲供 3 页签审计抽屉实时观测。
 3. **Planner-Executor-Critic 闭环协同**：
    - **Memory 层**：短期保留最近 6 轮对话并将超长历史异步滚动压缩为 `conversation_summary`；长期记忆自动提炼研究主题（`topic`）、关键事实（`fact`）与推荐偏好权重。
    - **Planner 层**：执行前先生成结构化 `ExecutionPlan`；若首轮检索后 `ctx.evidence` 为空且属于事实溯源类问题，自动触发 `replan_on_empty` 放宽词法约束重检索。
@@ -155,12 +155,14 @@
 
 ## 第五章 核心功能实现
 
-### 5.1 模块一：PDF 文件管理与细粒度多模态解析
-前端 `LibraryView.tsx` 提供拖拽批量上传区、多维搜索过滤、结构化详情抽屉与语义去重对比决策弹窗。后台在文献入库即刻计算 5-gram MinHash 指纹与向量余弦相似度；对于无文本层扫描件自动截取首页调用视觉大模型 OCR 转写后再做语义判重，精准检出重命名历史版本并生成修订差异摘要。
+### 5.1 全局研究专题分组与模块一（多模态解析 · 语义查重 · 复现评分）
+左侧边栏顶部内置全局 **「研究专题切换器（Collections）」**（默认展示全部文献，预置 `Transformer 与大模型主干`、`RAG 检索与 Agent 推理`、`计算机视觉与 AI4S` 与 `官方极限评测专项` 4 个专题）：支持**一文多归属**（如 `Attention Is All You Need` 同时出现在前 3 个专题中），归档或删除专题**绝不删除任何原论文与笔记**；切换专题后，文献库、上传自动归组、精读、问答检索范围、引用图谱与前沿追踪自动联动隔离。
 
-![模块一实机界面：26 篇多排版真实文献库与细粒度解析统计](screenshots/library.png)
+文献库 `LibraryView.tsx` 同时提供语义查重 **红/绿结构化 Diff 对照弹窗**（如 `v1` vs `v7` 准确检出 219 处删改 / 181 处新增 / 8 项关键数值与声明变动）、**GitHub 4 维可复现性评估卡**（`工程完备度 35 + 社区验证度 30 + 维护活跃度 15 + 论文披露度 20`，遇到 GitHub API 403 限流自动回退 HTML 解析），以及针对 **15 页纯扫描件 OCR（Paper #32：27 章节、169 块、4 表、4 图、8 公式、36 文献）** 的 6-KPI 模态总览与 LaTeX 一键复制。
 
-*图 2：模块一实机运行界面——预置 26 篇真实科研文献（覆盖 Transformer/RAG/Agent 演进谱系、T6 四种排版与 541 页教材）*
+![模块一实机界面：全局研究专题切换器、26 篇多排版文献库与复现评分](screenshots/library.png)
+
+*图 2：模块一实机运行界面——左上角全局研究专题切换器、专题微胶囊、GitHub 复现性徽标与多模态解析统计*
 
 ### 5.2 模块二：Token 级流式抗幻觉问答与多文推理
 前端 `AgentChatView.tsx` 采用三栏白盒布局：左栏维护会话列表与动态提炼的长期 Memory 标签；中栏支持 Token 级流式输出、GFM 对比表格、KaTeX 公式与可点击蓝底引用角标 `[E2 p.7]`；右栏通过 SSE 实时绘制 `Memory → Planner → Function Calling (gte-rerank-v2) → Critic` 执行轨迹。点击任意 `[E#]` 锚点即刻跨模块跳转至阅读器对应 PDF 页码并叠加黄色像素级坐标高亮框。
@@ -169,12 +171,12 @@
 
 *图 3：模块二实机运行界面——基于三级神经重排精确回答超参数、GPU 与 BLEU，并实时呈现长期记忆与 Agent 协同轨迹*
 
-### 5.3 模块三：版式感知阅读、悬停预览双向跳转与双语同步滚动
-阅读器 `ReaderView.tsx` 基于 `pdfjs-dist` 同步渲染高清 Canvas 与透明 TextLayer。左侧提供 1–3 级标题树精准跳页；鼠标划选任意英文片段即可呼出「划词翻译」气泡与专业术语表；正文蓝色引用标记 `[11]` 支持**鼠标悬停即时预览完整参考文献卡片**、点击直达文末 References，并可通过参考文献下方的「↑ 跳回正文引用处」标签反向跳回正文高亮段落。右侧中英双栏支持按块对齐平滑同步滚动（公式与代码严格保留英文原貌），并支持一键导出 Markdown 或内嵌 KaTeX 公式渲染的双语对照 HTML。
+### 5.3 模块三：版式感知阅读、双向联动滚动、拖拽分栏与引文返回栈
+阅读器 `ReaderView.tsx` 基于 `pdfjs-dist` 以 `2.25×~3×` 超采样渲染高清 Canvas 与透明 TextLayer。最新升级包含四项核心科研交互：① **中英双向同步联动滚动**（内置防回弹锁与 `rAF` 节流，左滚 PDF 或右滚译文按 `bbox` 锚点平滑跟滚）；② **无级拖拽分栏条**（支持 `32%–70%` 自由调节比例并实时显示浮标，双击一键复位 `51:49`）；③ **全模态内文引用一键跳转 + `← 返回原处` 历史栈**（无论是 PDF 原文 `[11]`、英文原文还是中文译文内联/段尾芯片均可直跳文末参考文献，并支持按钮或 `Alt+Backspace` 精准回到原页码、高亮框与滚动位置）；④ **AI 五维速读卡**（支持一键存入笔记或带入论文大纲），以及 260 DPI 框选 VLM 读图译解与双语 HTML（含 KaTeX）/ MD 导出。
 
-![模块三实机界面：PDF.js 双栏阅读、章节标题树导航与中英对照同步滚动](screenshots/reader.png)
+![模块三实机界面：PDF.js 双栏拖拽联动阅读、标题树与双向引文跳转](screenshots/reader.png)
 
-*图 4：模块三实机运行界面——左侧三级标题树、中部 PDF.js 保真渲染、右侧双语同步滚动及 Markdown / 双语 HTML 导出*
+*图 4：模块三实机运行界面——左侧标题树、中部 PDF 原文与页边配对锚点、无级拖拽分栏条、右侧联动译文*
 
 ### 5.4 模块四：智能下钻下载、引用含金量筛选与 arXiv 推荐
 检索与推荐工作台 `ScoutView.tsx` 集成两大核心链路：一是基于正文引用频次、语境实质性特征、顶会权重与外部被引数计算 `0–100` 综合含金量分，自动标记并支持一键剔除“应付式背景罗列引用”，批量下钻抓取核心文献 PDF 入库；二是通过 `Sickle` OAI-PMH 接口追踪 arXiv 最新提交，对含开源 GitHub 代码链接的论文给予 `+0.18` 易复现优先加权，融合本地向量相似度、点赞/踩偏好与多用户协同过滤生成个性化推荐理由。
@@ -183,12 +185,12 @@
 
 *图 5：模块四实机运行界面——优先标注“含开源 GitHub 代码（易复现优先）”的最新 arXiv 推荐流与个性化推荐理由*
 
-### 5.5 模块五：21 篇大规模局域引用图谱、领域综述与 Future Work 去伪
-针对库内 21 篇深度学习、预训练、RAG 与 Agent 演进文献，后端 `app/graph/service.py` 自动解析出 **77 条真实有向引用边**，通过 PageRank、入度与介数中心性精准识别出 **6 篇金色基石论文、10 篇蓝色桥梁枢纽与 5 篇绿色衍生论文**。前端 `GraphView.tsx` 基于 ECharts 实现 20+ 节点流畅力导向布局，支持**悬停邻接高光聚焦（`focus: adjacency`）、按节点角色一键过滤、点击节点查看拓扑详情并一键跳转全文精读**；右侧面板支持生成带 `[P#]` 出处的结构化领域综述，并结合发表时间线交叉核验自动剔除已被后续论文解决的旧设想，提炼开放前沿方向。
+### 5.5 模块五：引用图谱 v3（等比正圆 4 布局）、领域综述与 Future Work 去伪
+前端 `GraphView.tsx` 升级为 **v3 等比正圆拓扑画布**（消除 ECharts 同时设置 `width`/`height` 引发的节点椭圆畸变，实测 4 视口 × 3 布局下 `scaleX === scaleY === 1.000000`），提供 **星图力导 / 演进泳道 / 流派星云 / 核心同心** 四大布局、「角色色 / 流派色 / 年份色」三种配色模式、悬浮玻璃详情卡片、双篇演进路径追踪以及专题一键隔离建图。预置的两张图谱（26 篇全库图谱与 21 篇演进谱系图谱）均已生成完整带 `[P#]` 出处的领域综述（3,243 字 / 1,550 字）与去重 Future Work（5 条开放前沿 / 2 条已解决排除）。
 
-![模块五实机界面：21 篇论文 77 边引用拓扑图谱与 PageRank 基石节点挖掘](screenshots/graph.png)
+![模块五实机界面：引用图谱 v3 等比正圆布局、流派着色与前沿方向洞察](screenshots/graph.png)
 
-*图 6：模块五实机运行界面——从 21 篇真实论文自动构建 77 条有向引用边，清晰呈现 6 基石 / 10 桥梁 / 5 衍生演进脉络*
+*图 6：模块五实机运行界面——ECharts 等比正圆拓扑渲染、基石/桥梁/衍生角色分层与 Future Work 前沿去伪*
 
 ### 5.6 模块六：无幻觉写作框架与多格式可视化 Copilot（含 TikZ / Mermaid）
 写作辅助视图 `CopilotView.tsx` 打通论文起草到实验制图全闭环：一是联合本地库与 Crossref/Semantic Scholar/arXiv 实名候选池生成 **100% 零幻觉引用论文框架**；二是生成 Mermaid、TikZ、Graphviz 与 Matplotlib 四种架构拓扑图；三是上传或粘贴 CSV 实验表后，在 AST 安全沙箱中渲染**三维多层雷达图**与中英双语 Figure Caption，并在四页签面板中同步输出 **`LaTeX Booktabs` 三线表、`TikZ / PGFPlots` 矢量柱状图源码与实时渲染的 `Mermaid xychart-beta` 图表**；四是提供保留 LaTeX 公式不变的顶会级中译英润色。
@@ -208,11 +210,11 @@
 4. **应用创新点一 · 全白盒可审计交互与全双向精读体验**：打通 `[E#] ↔ PDF 高亮框`、`[11] 悬停预览 ↔ References 双向跳转`、`双语同步滚动` 以及 `Token 级流式轨迹 + Prompt 审计台账`，消除科研人员对 AI 黑盒的不信任。
 5. **应用创新点二 · 科研痛点直击闭环**：首创“语境实质性引用含金量筛选”、“GitHub 开源易复现加权推荐”、“Future Work 时间线去伪”及“CSV 一键四模态转译（3D 雷达图 + Booktabs + TikZ + Mermaid）”。
 
-### 6.2 AI 辅助协同开发方法与核心 Prompt 调优审计记录
-本项目遵循 **“人类主导架构边界与确定性算法设计 + AI 辅助模块化编码与自动化回归验证”** 的现代协同工程范式：
-- **明确的人机职责边界**：五层解耦数据模型、`MUPDF_LOCK` 并发锁协议、三模参考文献状态机、引文图谱时间顺向约束、AST 沙箱安全边界以及 15 项端到端回归测试断言均由开发者自主建模制定；AI 编程助手用于加速标准化 Pydantic Schema 样板代码、Ant Design 交互表单与边界单元测试用例编写，所有生成代码均经过 `ruff`、`eslint`、`tsc` 静态检查与实机基准评测闭环校验。
-- **核心 Prompt 工程化约束与迭代调优**：系统拒绝笼统自然语言提示词，所有核心 Prompt 均经过多轮Badcase 审计迭代（详见 `docs/决赛答辩指南与Prompt审计手册.md`），核心策略包括：① **Planner 意图槽位强约束**（强制 JSON Schema 输出子查询与目标 `paper_ids`，消除多文漏检）；② **Orchestrator 零外推铁律**（禁止使用预训练参数记忆补全未命中数字，所有事实句末强制绑定 `[E#]`，配合 Guardrails 正则清洗越界标签）；③ **学术双语翻译占位保护**（温度锁定 `0.2`，显式保护 `$...$` 行内公式、代码块与领域术语一致性）；④ **Copilot 封闭文献池编号约束**（仅允许引用预检索实名校验池 `[R1]..[Rk]`，彻底根除编造 DOI 与幻觉作者）。
-- **内置实时「Prompt 审计台账」**：系统在后端 `app/llm/client.py` 与 `app/api/audit.py` 原生实现了全链路调用拦截与统计，前端顶部栏一键呼出 `PromptAuditDrawer` 即可实时检视每一次 LLM / VLM / Embedding / Rerank 调用的归属智能体、耗时、Token 消耗以及完整 System / User Prompt 与原始响应文本，并支持一键导出完整审计 JSON 供评委现场核验。
+### 6.2 AI 辅助协同开发（Vibe Coding）与核心 Prompt 调优审计说明
+本项目严格遵循 **“开发者主导系统架构与关键算法设计 + AI 编程助手协同加速工程实现与对抗式 UX 迭代（Vibe Coding）”** 的现代软件工程范式：
+- **清晰的人机职责边界**：五层解耦数据模型、全局研究专题多对多隔离（Collections）、`MUPDF_LOCK` 并发锁、5 层学术安全 Guardrails 正则与清洗策略、ECharts 等比正圆几何变换、AST 沙箱白名单与全部自动化回归测试断言均由开发者自主建模制定与审查验收；AI 编程助手协助编写标准化接口样板、UI 样式迭代、边界单元测试及多视角红蓝对抗体验审计（用户/设计师/架构师视角），所有代码改动均通过 `ruff`、`eslint`、`tsc` 静态检查与实盘 HTTP 端到端核验。
+- **核心 Prompt 工程化约束与迭代调优**：系统拒绝笼统自然语言提示词，核心策略包括：① **Planner 意图槽位与 Gap 重规划强约束**（JSON Schema 输出子查询与目标 `paper_ids`，检索空回或对比文献缺覆盖时自动二次规划）；② **Orchestrator 零外推铁律**（禁止预训练记忆补全未命中数字，所有事实句末强制绑定 `[E#]` 并经 Guardrails 清洗越界标签）；③ **学术双语翻译与 LaTeX 护盾**（温度锁定 `0.2`，显式占位保护 `$...$`、`\[...\]`、`\\begin{equation}` 与代码片段）；④ **Copilot 封闭文献池实名约束**（仅允许引用预检索实名校验池 `[R1]..[Rk]`，彻底杜绝幻觉参考文献）。
+- **内置 3 页签实时「Prompt 审计台账」**：后端 `app/llm/client.py` 与 `app/api/audit.py` 原生拦截并统计每一次 LLM / VLM / Embedding / Rerank 调用，前端点击侧栏底部「审计」即可实时查看 **`Prompt 调用台账` | `Guardrails 安全护栏` | `Multi-Agent 工具总线 (12)`** 三大面板，支持 Bearer 鉴权一键导出完整审计 JSON。
 
 ![全链路 Prompt 审计台账实机界面](screenshots/audit.png)
 
@@ -222,17 +224,17 @@
 
 ## 第七章 测试与部署
 
-### 7.1 全流程端到端自动化测试实测（15 项 100% 通过）
-系统在 `backend/tests/` 下构建了覆盖鉴权底座、T1–T4 官方数据集、模块 1–6 全功能、单端口 SPA 托管及国赛专项能力（神经重排、Token 级 SSE 流式、TikZ/Mermaid 转译）的 **6 大测试套件共 15 项自动化集成测试**，执行 `pytest` **15/15（100%）全部通过**：
+### 7.1 自动化回归测试与实盘端到端核验
+除原 6 大套件外，本次国赛优化新增 **4 套专项测试**（`test_station1_guardrails_and_replan.py`、`test_station3_dedup_and_repro.py`、`test_station4_multimodal_parsing.py`、`test_collections.py`）并修复 `test_stage9_national_upgrades.py` 中 CSV→TikZ/Mermaid/Booktabs 测试，配合 Ruff 后端全量 **0 error** 与前端 `tsc + eslint + vite build` **0 error / 0 warning** 达成完整工程闭环：
 
-| 测试套件 | 测试用例（共 15 项） | 验证范围与关键实测结论 | 状态 |
-|---|---|---|---:|
-| `test_stage1.py` (3项) | `test_health`, `test_reviewer_seeded_and_auth_flow`, `test_guardrails_input_and_output` | 健康检查（含 `rerank` 配置暴露）、JWT 鉴权、评审账号初始化、注入拦截与越界 `[E99]` 清洗 | **PASSED** |
-| `test_stage2_parsing.py` (2项) | `test_t2_vector_parsing_and_t1_semantic_dedup`, `test_t4_long_book_541_pages` | T2 双栏矢量解析、T1 改名上传 `v1` 语义去重与差异总结、T4 541 页长教材流式解析无内存溢出 | **PASSED** |
-| `test_stage3_qa_and_ocr.py` (2项) | `test_t3_scanned_pdf_ocr_slice`, `test_m2_single_paper_qa_and_multi_paper_compare` | T3 扫描件 `v1_img.pdf` 自动触发并发 VLM OCR；M2 单篇细粒度溯源、虚构概念拒答与多文对比 | **PASSED** |
-| `test_stage4_to_7.py` (3项) | `test_module3_reader...`, `test_module4_and_module5...`, `test_module6_copilot_and_sandbox` | 模块三双向引用与双语导出；模块四含金量筛选与模块五图谱综述；模块六 AST 沙箱拦截与雷达图 | **PASSED** |
-| `test_stage8_graph_and_spa.py` (2项) | `test_normalize_future_work...`, `test_mount_frontend_dist_single_port_spa_and_api_404` | 异常 LLM 字段结构强归一化容错；单端口 SPA 静态托管、`.mjs` MIME 类型与 `/api` 404 边界隔离 | **PASSED** |
-| `test_stage9_national_upgrades.py` (3项) | `test_neural_rerank_and_prompt_audit_log`, `test_sse_token_level_streaming`, `test_csv_to_tikz_pgfplots_and_mermaid` | `gte-rerank-v2` 交叉重排与 `/api/audit/prompts` 审计记录；Token 级 SSE 增量流；CSV 转 TikZ/Mermaid | **PASSED** |
+| 新增 / 核心验证套件 | 用例数 | 关键实测结论 | 状态 |
+|---|---:|---|---|
+| `test_stage1.py` | 3 项 | 健康检查、JWT 鉴权、评审账号初始化、基础 Guardrails | **PASSED** |
+| `test_collections.py` | 2 项 | 研究专题 CRUD、一文多组、删组不删原论文、IDOR 防护、前沿作用域隔离 | **PASSED** |
+| `test_station1_guardrails_and_replan.py` | 6 项 | 中英注入/造假拦截、密钥脱敏、PDF 间接注入清洗、空证据拒答与 Gap 重规划 | **PASSED** |
+| `test_station3_dedup_and_repro.py` | 3 项 | GitHub 仓库解析、4 维可复现性评分数学校验、真实 `v1 vs v7` 红绿 Diff | **PASSED** |
+| `test_station4_multimodal_parsing.py` | 2 项 | 矢量/扫描/长书三模探测、OCR Markdown 公式块与表格/参考文献还原 | **PASSED** |
+| `test_stage9_national_upgrades.py` (CSV 转译) | 1 项 | `±` 误差棒 CSV 解析、`TikZ/PGFPlots`、`Mermaid xychart-beta` 与 `Booktabs` 三线表 | **PASSED** |
 
 ### 7.2 26 篇多排版真实语料库与 21 篇大规模引用图谱实测
 知识库预置并实测全量解析了 **26 篇真实学术文献**（涵盖官方 `1706.03762v7.pdf`、541 页深度学习教材《Understanding Deep Learning》提取 224 章节 / 10,376 版面块 / 981 公式、T6 四大出版商代表作 `IEEE SegNet` / `ACM XGBoost` / `Springer U-Net` / `Nature Pangu-Weather`，以及从 `Bahdanau NMT`、`ResNet`、`Adam`、`LayerNorm` 到 `BERT`、`GPT-1/2/3`、`RoBERTa`、`BART`、`DPR`、`RAG`、`ViT`、`RoFormer`、`LoRA`、`CoT`、`ReAct` 的完整演进谱系；同时保留未入库的 `v1.pdf` 与 `v1_img.pdf` 供现场实时上传核验语义去重与扫描件 OCR）。

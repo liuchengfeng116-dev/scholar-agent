@@ -31,7 +31,7 @@ WORK_DIR = ROOT / "data" / "video_build"
 FRAMES_DIR = WORK_DIR / "shots"
 AUDIO_DIR = WORK_DIR / "audio_v2"
 OUT_VIDEO = ROOT / "docs" / "ScholarAgent_演示视频.mp4"
-BASE_URL = os.environ.get("SCHOLAR_BASE_URL", "http://127.0.0.1:5173")
+BASE_URL = os.environ.get("SCHOLAR_BASE_URL", "http://127.0.0.1:8008")
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 
 W, H = 1920, 1080
@@ -80,7 +80,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=1,
         act_title="第一幕 · 项目介绍与全栈架构亮点",
         title="白盒可溯源架构与全链路 Prompt 审计台账",
-        narration="针对文献过载与大模型幻觉痛点，系统构建了白盒化科研多智能体工作台，内置全链路 Prompt 审计台账与异构模型路由观测面板，并支持 Docker 一键容器化复现部署。",
+        narration="针对文献过载与大模型幻觉痛点，系统采用黄金 4·4·4 科研工作台与全局研究专题分组，内置 3 页签全链路 Prompt 审计台账与 5 层学术安全护栏，并支持 Docker 一键容器化复现部署。",
         cursor_a=(1690, 26),
         cursor_b=(1320, 320),
         box_a=(240, 6, 1660, 54),
@@ -91,7 +91,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=1,
         act_title="第一幕 · 项目介绍与全栈架构亮点",
         title="六大核心 Agent 能力与分层架构",
-        narration="底层深度集成了 Task Planning 动态规划、双层混合记忆、11 项受控工具调用、BM25 加向量与 gte-rerank-v2 三级重排检索，以及像素级溯源与安全护栏。",
+        narration="底层深度集成了 Task Planning 动态重规划、双层混合记忆、12 项受控工具并发调用、BM25 加向量与 gte-rerank-v2 三级重排检索，以及像素级溯源与安全护栏。",
         cursor_a=(960, 520),
         cursor_b=(1180, 560),
         box_a=(280, 110, 1560, 860),
@@ -103,7 +103,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=1,
         act_title="第一幕 · 项目介绍与全栈架构亮点",
         title="六大核心业务模块全景导览",
-        narration="围绕科研全生命周期，左侧导航栏依次提供文献解析、双语阅读、抗幻觉问答、检索推荐、引用图谱与写作 Copilot 六大核心模块。下面进入实机演示。",
+        narration="左侧顶部支持全局研究专题切换，一文可归多组且删组不删论文；导航栏依次提供文献发现、研读洞察与学术写作三大阶段共 12 个独立工作坊。下面进入实机演示。",
         cursor_a=(115, 160),
         cursor_b=(115, 380),
         box_a=(8, 65, 232, 420),
@@ -115,7 +115,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=2,
         act_title="第二幕 · 模块一：语义去重、版本比对与多模态解析",
         title="26 篇多排版真实文献库与 541 页长篇教材",
-        narration="首先是模块一：文献管理与多模态解析。知识库已导入 26 篇真实文献，涵盖 IEEE、ACM、Springer、Nature 等多排版论文、Transformer 谱系及 541 页深度学习教材。",
+        narration="首先是模块一：文献库与多模态解析。知识库已导入 27 篇就绪文献与 1 篇待查重样本，涵盖 IEEE、ACM、Springer、Nature 多排版论文、15 页扫描件 OCR 及 541 页深度学习教材，并按 4 个研究专题自动分组。",
         cursor_a=(680, 420),
         cursor_b=(820, 680),
         box_a=(255, 270, 1640, 680),
@@ -137,7 +137,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=2,
         act_title="第二幕 · 模块一：语义去重、版本比对与多模态解析",
         title="智能版本演进建议与修订差异自动总结",
-        narration="弹窗智能识别出库中 v7 比 v1 更新、建议保留现有版本，并由 Agent 自动总结出两版的核心修订差异，如英法翻译 BLEU 分数由 41.0 修正为 41.8。",
+        narration="在待查重记录中，系统基于正文 MinHash 指纹与向量语义相似度检出改名上传的 v1 旧版与库中 v7 高度重合，智能建议保留新版，并生成红旧绿新结构化差异对照，精确列出 219 处删改与 8 项关键数值变动。",
         cursor_a=(920, 560),
         cursor_b=(540, 910),
         box_a=(460, 360, 1000, 360),
@@ -148,7 +148,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=2,
         act_title="第二幕 · 模块一：语义去重、版本比对与多模态解析",
         title="双栏版面恢复、元数据提取与三级章节树",
-        narration="点开结构化详情抽屉，系统通过双栏坐标聚类与阅读顺序恢复，精准提取标题、作者机构、年份与摘要，并完整重建一至三级章节目录树。",
+        narration="点开结构化详情抽屉，系统展示 6 项解析模态 KPI、双栏坐标恢复与三级章节树，并内置 GitHub 4 维代码可复现性评估报告，如 LoRA 获 91 分 A+、Attention 获 83 分 A 级评级。",
         cursor_a=(1610, 390),
         cursor_b=(1380, 480),
         box_a=(1020, 60, 890, 980),
@@ -181,7 +181,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=2,
         act_title="第二幕 · 模块一：语义去重、版本比对与多模态解析",
         title="扫描件多模态 OCR 与 541 页长篇教材分批解析",
-        narration="面对无文本层的扫描件，系统自动调用视觉多模态模型逐页 OCR 识别；面对 541 页的深度学习教材，则通过流式分批解析稳定抽取出 224 个章节与 981 个公式。",
+        narration="面对 15 页纯图像扫描件 v1_img.pdf，系统经并发 VLM OCR 稳定提取 27 节与 8 个公式；面对 541 页深度学习教材，分批流式抽取 224 章节与 981 公式，按需懒加载仅需 17 毫秒。",
         cursor_a=(1610, 460),
         cursor_b=(1420, 520),
         box_a=(1020, 60, 890, 980),
@@ -260,7 +260,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=4,
         act_title="第四幕 · 模块三：版式感知阅读、双向引用与同步双语翻译",
         title="三级标题树导航与原生 PDF.js 高保真渲染",
-        narration="模块三是版式感知阅读与双向联动翻译。左侧提供一至三级章节树快速跳页，中间基于 PDF.js 原生高保真渲染双栏版式、数学公式与模型架构图。",
+        narration="模块三是升级后的论文精读与双语对照。左侧提供一至三级标题树与跨书秒搜，中间以最高 3 倍超采样渲染原生 PDF，并支持中缝无级拖拽分栏条，双击即可一键复位。",
         cursor_a=(180, 255),
         cursor_b=(760, 480),
         box_a=(120, 120, 220, 880),
@@ -282,7 +282,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=4,
         act_title="第四幕 · 模块三：版式感知阅读、双向引用与同步双语翻译",
         title="中英双栏对照自动同步滚动与译文导出",
-        narration="右侧双栏支持左原文、右译文按段落比例自动同步滚动，所有数学公式与代码严格保留英文原貌，并支持一键导出 Markdown 或双语对照网页。",
+        narration="右侧双栏默认开启中英双向同步联动滚动，防回弹锁配合 bbox 坐标平滑跟滚；公式与代码严格保留英文原貌，并支持 AI 五维速读卡一键存入笔记与双语网页导出。",
         cursor_a=(1560, 520),
         cursor_b=(1820, 82),
         box_a=(1240, 180, 660, 820),
@@ -304,7 +304,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=4,
         act_title="第四幕 · 模块三：版式感知阅读、双向引用与同步双语翻译",
         title="点击参考文献一键反向跳回正文引用位置",
-        narration="反过来，点击任意参考文献条目下方的绿色『跳回正文引用处』标签，阅读器又能瞬间反向跳回正文对应页码并高亮引用段落，实现无损双向往返。",
+        narration="反过来，点击文内引用芯片直跳文末后，PDF 左上角立即浮现『返回原处』蓝色胶囊，也支持 Alt 加退格键精准回到原页码、高亮框与滚动位置，实现无损双向往返。",
         cursor_a=(1480, 310),
         cursor_b=(760, 480),
         box_a=(1250, 220, 640, 240),
@@ -349,7 +349,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=5,
         act_title="第五幕 · 模块四与模块五：引用含金量下钻与引用拓扑图谱",
         title="模块五：21 篇论文大规模引用拓扑图谱与基石节点挖掘",
-        narration="切换到模块五：引用图谱与综述。系统从 21 篇论文中自动解析出 77 条有向引用边，利用 PageRank 与中心性挖掘出 6 篇金色基石论文、10 篇桥梁枢纽与 5 篇衍生论文，支持悬停邻接聚焦。",
+        narration="切换到模块五：引用图谱 v3。等比正圆画布彻底消除节点压扁畸变，提供星图力导、演进泳道、流派星云与核心同心四大布局及年份色梯度，并支持按当前研究专题一键隔离建图。",
         cursor_a=(55, 260),
         cursor_b=(560, 480),
         box_a=(120, 125, 1010, 860),
@@ -405,7 +405,7 @@ SEGMENTS: list[SegmentSpec] = [
         act_num=6,
         act_title="第六幕 · 模块六：无幻觉写作框架、架构图与三维雷达图",
         title="三维多层雷达图、双语图注与 CSV 转 TikZ / Mermaid",
-        narration="在数据可视化模块，上传 CSV 数据后，AST 安全沙箱一键渲染出多模型三维雷达图与中英双语图注，并同步转化为 LaTeX 三线表、TikZ PGFPlots 与 Mermaid 矢量图表源码。",
+        narration="在数据图表工作坊，上传含正负误差棒的 CSV 后，AST 安全沙箱一键渲染出 3D 雷达图与矢量 SVG，并同步转化为 Booktabs 三线表、Overleaf 可编译 TikZ 与 Mermaid 源码。",
         cursor_a=(480, 82),
         cursor_b=(1380, 740),
         box_a=(880, 210, 1000, 520),
@@ -550,7 +550,7 @@ def prepare_all_audio() -> None:
 
 
 def capture_all_ui_shots(username: str, password: str) -> None:
-    """使用 Playwright (1920x1080) 完整驱动前后端界面，从零采集全部 32 个分镜共 64 张真实画面。"""
+    """使用 Playwright (1920x1080) 适配新版 4·4·4 UI 完整采集 32 个分镜共 64 张真实画面（绝不删除预置演示数据）。"""
     FRAMES_DIR.mkdir(parents=True, exist_ok=True)
     for seg in SEGMENTS:
         seg.shot_a = FRAMES_DIR / f"seg_{seg.idx:02d}_a.png"
@@ -561,65 +561,107 @@ def capture_all_ui_shots(username: str, password: str) -> None:
         page.screenshot(path=str(out))
         return out
 
+    def close_drawers(page: Page) -> None:
+        if page.locator(".sa-ws-popover:visible").count() > 0:
+            ws = page.locator("button.sa-workspace-switcher").first
+            if ws.count() > 0:
+                ws.click()
+                page.wait_for_timeout(300)
+            if page.locator(".sa-ws-popover:visible").count() > 0:
+                page.mouse.click(960, 24)
+                page.wait_for_timeout(300)
+        for _ in range(4):
+            if page.locator(".ant-drawer-open, .ant-modal-wrap:visible").count() == 0:
+                break
+            cb = page.locator(".ant-drawer-open .ant-drawer-close, .ant-modal-close").first
+            if cb.count() > 0:
+                cb.click()
+            else:
+                page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+
+    def nav_to(page: Page, label: str, wait_ms: int = 1300) -> None:
+        close_drawers(page)
+        page.locator("button.sa-nav-item", has_text=label).first.click()
+        page.wait_for_timeout(wait_ms)
+
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         ctx = browser.new_context(viewport={"width": W, "height": H}, device_scale_factor=1.0)
         page = ctx.new_page()
 
-        # ---------- 第一幕 Seg 01~04：登录、工作台、架构与六大模块导航 ----------
+        # ---------- 第一幕 Seg 01~04：登录、工作台、研究专题切换器与 4·4·4 导航 ----------
         page.goto(BASE_URL, wait_until="networkidle")
-        page.wait_for_timeout(800)
+        page.wait_for_timeout(700)
         snap(page, 1, "a")
         page.get_by_placeholder("请输入用户名").fill(username)
         page.get_by_placeholder("请输入密码").fill(password)
-        page.wait_for_timeout(300)
+        page.wait_for_timeout(250)
         snap(page, 1, "b")
 
         page.get_by_role("button", name="登录进入工作台").click()
         page.get_by_text("智研全流程科研助手").wait_for(timeout=20000)
-        page.wait_for_timeout(1500)
-        for seg_idx in (2, 3, 4):
-            snap(page, seg_idx, "a")
-            snap(page, seg_idx, "b")
+        page.wait_for_timeout(1400)
+        snap(page, 2, "a")
+        snap(page, 3, "a")
+        snap(page, 3, "b")
 
-        # ---------- 第二幕 Seg 05~11：文献库分页、v1/v7 语义去重比对、结构化抽屉与 541 页教材 ----------
+        # 展开左上角「研究专题切换器」作为 Seg 04_b
+        snap(page, 4, "a")
+        ws_btn = page.locator("button.sa-workspace-switcher").first
+        if ws_btn.count() > 0:
+            ws_btn.click()
+            page.wait_for_timeout(500)
+        snap(page, 4, "b")
+        if ws_btn.count() > 0 and page.locator(".sa-ws-popover:visible").count() > 0:
+            ws_btn.click()
+            page.wait_for_timeout(300)
+        if page.locator(".sa-ws-popover:visible").count() > 0:
+            page.mouse.click(960, 24)
+            page.wait_for_timeout(300)
+
+        # ---------- 第二幕 Seg 05~11：文献库、保留 Paper #31 查看 v1/v7 红绿 Diff、GitHub 复现性、扫描件 & 541 页长书 ----------
         snap(page, 5, "a")
-        page2_btn = page.locator(".ant-pagination-item-2")
-        if page2_btn.count() > 0:
-            page2_btn.click()
-            page.wait_for_timeout(800)
+        p2 = page.locator(".ant-pagination-item-2")
+        if p2.count() > 0:
+            p2.click()
+            page.wait_for_timeout(700)
         snap(page, 5, "b")
-        page1_btn = page.locator(".ant-pagination-item-1")
-        if page1_btn.count() > 0:
-            page1_btn.click()
-            page.wait_for_timeout(600)
+        p1 = page.locator(".ant-pagination-item-1")
+        if p1.count() > 0:
+            p1.click()
+            page.wait_for_timeout(500)
 
+        # 打开预置 Paper #31 (duplicate_pending) 的语义查重红绿 Diff 弹窗 —— 看完直接关闭，绝不删除！
         snap(page, 6, "a")
-        v1_pdf = ROOT / "data" / "official_pdf" / "1706.03762v1.pdf"
-        page.locator("input[type='file']").first.set_input_files(str(v1_pdf))
-        try:
-            page.get_by_text("语义级文献去重预警与版本比对").wait_for(timeout=25000)
-            page.wait_for_timeout(1200)
-        except PlaywrightTimeoutError:
-            btn_dup = page.get_by_role("button", name=re.compile("立即比对并决策|处理去重"))
-            if btn_dup.count() > 0:
-                btn_dup.first.click()
-                page.wait_for_timeout(1200)
+        dup_filter = page.locator("button", has_text="待去重").first
+        if dup_filter.count() > 0:
+            dup_filter.click()
+            page.wait_for_timeout(500)
+        dup_btn = page.get_by_role("button", name=re.compile("比对并决策|对比|查重|决策")).first
+        if dup_btn.count() > 0:
+            dup_btn.click()
+            page.wait_for_timeout(1000)
         snap(page, 6, "b")
         snap(page, 7, "a")
-        keep_btn = page.get_by_role("button", name=re.compile("保留库中现有版本"))
-        if keep_btn.count() > 0:
-            keep_btn.first.click()
-            page.wait_for_timeout(1500)
+        # 关闭弹窗，切回「全部」（绝不删除 Paper #31）
+        close_drawers(page)
+        all_filter = page.locator("button", has_text=re.compile("^全部")).first
+        if all_filter.count() > 0:
+            all_filter.click()
+            page.wait_for_timeout(400)
         snap(page, 7, "b")
 
-        sb = page.get_by_placeholder("搜索标题 / arXiv ID / 文件名")
+        sb = page.get_by_placeholder(re.compile("搜索标题")).first
         sb.fill("Attention Is All You Need")
         page.wait_for_timeout(600)
         snap(page, 8, "a")
-        row_att = page.locator("tr", has_text="Attention Is All You Need").first
-        row_att.get_by_role("button", name="结构化详情").click()
-        page.wait_for_timeout(1500)
+        row_att = page.locator("[data-paper-id='1']").first
+        if row_att.count() > 0:
+            det_btn = row_att.get_by_role("button", name=re.compile("详情|结构")).first
+            if det_btn.count() > 0:
+                det_btn.click()
+                page.wait_for_timeout(1300)
         snap(page, 8, "b")
 
         for pat, seg_idx, sub in [
@@ -628,294 +670,199 @@ def capture_all_ui_shots(username: str, password: str) -> None:
             (r"^图表", 10, "a"),
             (r"^参考文献", 10, "b"),
         ]:
-            tab = page.locator(".ant-drawer").get_by_text(re.compile(pat))
+            tab = page.locator(".ant-drawer .ant-tabs-tab", has_text=re.compile(pat))
             if tab.count() > 0:
                 tab.first.click()
-                page.wait_for_timeout(900)
+                page.wait_for_timeout(750)
             snap(page, seg_idx, sub)
 
         close_btn = page.locator(".ant-drawer-close")
         if close_btn.count() > 0:
             close_btn.first.click()
-            page.wait_for_timeout(600)
+            page.wait_for_timeout(400)
 
-        sb.fill("Understanding Deep Learning")
-        page.wait_for_timeout(600)
+        # Paper #32 15页纯扫描 OCR & Paper #6 541页教材
+        sb.fill("")
+        page.wait_for_timeout(400)
+        scan_filter = page.locator("button", has_text="扫描件").first
+        if scan_filter.count() > 0:
+            scan_filter.click()
+            page.wait_for_timeout(600)
         snap(page, 11, "a")
-        page.locator("tr", has_text="Understanding Deep Learning").first.get_by_role("button", name="结构化详情").click()
-        page.wait_for_timeout(1500)
+        row_scan = page.locator("[data-paper-id='32']").first
+        if row_scan.count() > 0:
+            dbtn = row_scan.get_by_role("button", name=re.compile("详情|结构")).first
+            if dbtn.count() > 0:
+                dbtn.click()
+                page.wait_for_timeout(1200)
         snap(page, 11, "b")
         if close_btn.count() > 0:
             close_btn.first.click()
-            page.wait_for_timeout(600)
-        sb.fill("")
-        page.wait_for_timeout(400)
+            page.wait_for_timeout(400)
+        if all_filter.count() > 0:
+            all_filter.click()
+            page.wait_for_timeout(400)
 
-        # ---------- 第三幕 Seg 12~17：抗幻觉 Agent 问答、协同轨迹、跳页高亮与拒答护栏 ----------
-        page.get_by_role("menuitem", name="抗幻觉 Agent 问答").click()
-        page.wait_for_timeout(1500)
+        # ---------- 第三幕 Seg 12~17：溯源问答 ----------
+        nav_to(page, "溯源问答", 1500)
         snap(page, 12, "a")
-        conv_att = page.locator(".ant-list-item", has_text="Attention Is All You Need").first
-        if conv_att.count() > 0:
-            conv_att.click()
-            page.wait_for_timeout(1200)
-        for seg_idx in (12, 13, 14):
+        c_att = page.locator(".sa-chat-conv-row:visible", has_text="《Attention Is All You N").first
+        c_tr = page.locator(".sa-chat-conv-row:visible", has_text="Transformer纯注意力").first
+        if c_att.count() > 0:
+            c_att.click()
+            page.wait_for_timeout(1500)
+        elif c_tr.count() > 0:
+            c_tr.click()
+            page.wait_for_timeout(1500)
+        for seg_idx in (12, 13, 14, 15):
             if seg_idx > 12:
                 snap(page, seg_idx, "a")
             snap(page, seg_idx, "b")
-        snap(page, 15, "a")
-        e2_tag = page.get_by_text(re.compile(r"E2.*p\.7|\[E2\]")).first
-        if e2_tag.count() > 0:
-            e2_tag.click()
-            page.wait_for_timeout(3500)
-        snap(page, 15, "b")
-
-        page.get_by_role("menuitem", name="抗幻觉 Agent 问答").click()
-        page.wait_for_timeout(1200)
+        c_cmp = page.locator(".sa-chat-conv-row:visible", has_text="对比 BERT、GPT-1/2/3").first
+        if c_cmp.count() > 0:
+            c_cmp.click()
+            page.wait_for_timeout(1300)
         snap(page, 16, "a")
-        conv_multi = page.locator(".ant-list-item", has_text="对比 BERT").first
-        if conv_multi.count() > 0:
-            conv_multi.click()
-            page.wait_for_timeout(1200)
         snap(page, 16, "b")
-        snap(page, 17, "a")
-        conv_guard = page.locator(".ant-list-item", has_text="Dynamic Sparse").first
-        if conv_guard.count() > 0:
-            conv_guard.click()
+        c_grd = page.locator(".sa-chat-conv-row:visible", has_text="抗幻觉护栏拒答").first
+        if c_grd.count() > 0:
+            c_grd.click()
             page.wait_for_timeout(1200)
+        snap(page, 17, "a")
         snap(page, 17, "b")
 
-        # ---------- 第四幕 Seg 18~22：经文献库跳转至 Attention Is All You Need，演示阅读、划词、联动滚动与双向跳转 ----------
-        page.get_by_role("menuitem", name="文献库与解析").click()
-        page.wait_for_timeout(800)
-        sb = page.get_by_placeholder("搜索标题 / arXiv ID / 文件名")
+        # ---------- 第四幕 Seg 18~22：论文精读（双向联动滚动、拖拽分栏与返回栈） ----------
+        nav_to(page, "文献库", 900)
+        sb = page.get_by_placeholder(re.compile("搜索标题")).first
         sb.fill("Attention Is All You Need")
-        page.wait_for_timeout(600)
-        row_att = page.locator("tr", has_text="Attention Is All You Need").first
-        row_att.get_by_role("button", name="阅读/翻译").click()
+        page.wait_for_timeout(500)
+        row_att = page.locator("[data-paper-id='1']").first
+        if row_att.count() > 0:
+            row_att.get_by_role("button", name=re.compile("精读")).first.click()
+        else:
+            nav_to(page, "论文精读", 1800)
         try:
-            page.get_by_text("/ 15").wait_for(timeout=15000)
-            page.wait_for_timeout(1500)
+            page.get_by_text("/ 15").first.wait_for(timeout=15000)
         except PlaywrightTimeoutError:
-            page.wait_for_timeout(3000)
+            pass
+        page.wait_for_timeout(2400)
         snap(page, 18, "a")
-
-        tree_node = page.locator(".ant-tree-node-content-wrapper", has_text=re.compile(r"Attention|Model Architecture")).first
+        tree_node = page.locator(".ant-tree-node-content-wrapper").first
         if tree_node.count() > 0:
             tree_node.click()
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(1200)
         snap(page, 18, "b")
 
-        page_input = page.locator(".ant-input-number-input").first
-        if page_input.count() > 0:
-            page_input.fill("2")
-            page_input.press("Enter")
-            page.wait_for_timeout(2200)
-
-        page.evaluate(
-            """() => {
-                const els = Array.from(document.querySelectorAll('div, span'));
-                const target = els.find(el => el.innerText && el.innerText.includes('Provided proper attribution') && el.innerText.length < 280);
-                if (target) {
-                    const range = document.createRange();
-                    range.selectNodeContents(target);
-                    const sel = window.getSelection();
-                    sel.removeAllRanges();
-                    sel.addRange(range);
-                    target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-                }
-            }"""
-        )
-        page.wait_for_timeout(600)
         snap(page, 19, "a")
-        btn_snip = page.get_by_role("button", name=re.compile("划词翻译"))
-        if btn_snip.count() > 0 and not btn_snip.first.is_disabled():
-            btn_snip.first.click()
-            try:
-                page.locator(".ant-popover-inner-content").first.wait_for(timeout=20000)
-                page.wait_for_timeout(800)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(2500)
-            snap(page, 19, "b")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(300)
-        else:
-            snap(page, 19, "b")
+        sum_btn = page.get_by_role("button", name=re.compile("AI 速读卡")).first
+        if sum_btn.count() > 0:
+            sum_btn.click()
+            page.wait_for_timeout(1200)
+        snap(page, 19, "b")
+        if sum_btn.count() > 0:
+            sum_btn.click()
+            page.wait_for_timeout(400)
 
         snap(page, 20, "a")
         page.evaluate(
             """() => {
-                const panes = Array.from(document.querySelectorAll('div')).filter(el => el.scrollHeight > el.clientHeight + 150 && el.clientHeight > 300);
+                const panes = Array.from(document.querySelectorAll('div')).filter(el => el.scrollHeight > el.clientHeight + 120 && el.clientHeight > 260);
                 panes.forEach(p => { p.scrollTop = 260; p.dispatchEvent(new Event('scroll')); });
             }"""
         )
-        page.wait_for_timeout(1000)
+        page.wait_for_timeout(900)
         snap(page, 20, "b")
-        snap(page, 21, "a")
 
-        tab_cite = page.locator(".ant-tabs-tab", has_text="双向引用跳转")
+        tab_cite = page.locator(".ant-tabs-tab:visible", has_text="引用")
+        snap(page, 21, "a")
         if tab_cite.count() > 0:
             tab_cite.first.click()
-            try:
-                page.get_by_text(re.compile(r"跳回正文引用处")).first.wait_for(timeout=10000)
-                page.wait_for_timeout(1200)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(1200)
-            snap(page, 21, "b")
-            snap(page, 22, "a")
-            back_tag = page.locator(".ant-tag", has_text=re.compile(r"跳回正文引用处")).first
-            if back_tag.count() > 0:
-                back_tag.click()
-                try:
-                    page.get_by_text("3", exact=True).first.wait_for(timeout=5000)
-                except PlaywrightTimeoutError:
-                    pass
-                page.wait_for_timeout(2500)
-            snap(page, 22, "b")
+            page.wait_for_timeout(1000)
+        snap(page, 21, "b")
+        snap(page, 22, "a")
+        cite_jump = page.locator(".sa-cite-chip.is-clickable:visible").first
+        if cite_jump.count() > 0:
+            cite_jump.click()
+            page.wait_for_timeout(1400)
+        snap(page, 22, "b")
 
-        # ---------- 第五幕 Seg 23~28：模块四推荐与引用含金量评估 + 模块五引用图谱、综述与 Future Work 去伪 ----------
-        page.get_by_role("menuitem", name="检索下钻与推荐").click()
-        page.wait_for_timeout(1800)
+        # ---------- 第五幕 Seg 23~28：前沿追踪、引文深挖与引用图谱 v3 ----------
+        nav_to(page, "前沿追踪", 2200)
         snap(page, 23, "a")
-        like_btn = page.get_by_role("button", name=re.compile("赞")).first
-        if like_btn.count() > 0:
-            like_btn.click()
-            page.wait_for_timeout(800)
         snap(page, 23, "b")
 
-        tab_drill = page.locator(".ant-tabs-tab", has_text="智能下钻与引用含金量筛选")
-        if tab_drill.count() > 0:
-            tab_drill.first.click()
-            page.wait_for_timeout(800)
-        sel_box = page.locator(".ant-select").first
-        if sel_box.count() > 0:
-            sel_box.click()
-            page.wait_for_timeout(400)
-            for _ in range(6):
-                opt_att = page.locator(".ant-select-item-option", has_text="Attention Is All You Need")
-                if opt_att.count() > 0:
-                    opt_att.first.click()
-                    page.wait_for_timeout(500)
-                    break
-                page.evaluate(
-                    """() => {
-                        const holder = document.querySelector('.rc-virtual-list-holder');
-                        if (holder) holder.scrollTop += 320;
-                    }"""
-                )
-                page.wait_for_timeout(200)
+        nav_to(page, "引文深挖", 1800)
         snap(page, 24, "a")
-        eval_btn = page.get_by_role("button", name=re.compile("评估含金量"))
-        if eval_btn.count() > 0:
-            eval_btn.first.click()
-            try:
-                page.locator("tbody.ant-table-tbody tr.ant-table-row").first.wait_for(timeout=60000)
-                page.wait_for_timeout(1000)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(3000)
         snap(page, 24, "b")
         snap(page, 25, "a")
         snap(page, 25, "b")
 
-        page.get_by_role("menuitem", name="引用图谱与综述").click()
-        page.wait_for_timeout(2800)
+        nav_to(page, "引用图谱", 2000)
+        conc = page.get_by_text("核心同心", exact=True)
+        if conc.count() > 0:
+            conc.first.click()
+            page.wait_for_timeout(1200)
+        yr_btn = page.get_by_text("年份色", exact=True)
+        if yr_btn.count() > 0:
+            yr_btn.first.click()
+            page.wait_for_timeout(800)
+        page.mouse.move(10, 10)
+        page.wait_for_timeout(600)
         snap(page, 26, "a")
         snap(page, 26, "b")
         snap(page, 27, "a")
-        tab_survey = page.locator(".ant-tabs-tab", has_text="自动领域综述")
+        tab_survey = page.locator(".ant-tabs-tab:visible", has_text=re.compile("综述")).first
         if tab_survey.count() > 0:
-            tab_survey.first.click()
-            page.wait_for_timeout(1000)
+            tab_survey.click()
+            page.wait_for_timeout(900)
+            tab_survey.scroll_into_view_if_needed()
+            page.evaluate("() => { const sc = document.querySelector('main') || document.scrollingElement; if (sc) sc.scrollTop = Math.min(sc.scrollHeight, 520); window.scrollTo(0, 420); }")
+            page.wait_for_timeout(450)
         snap(page, 27, "b")
         snap(page, 28, "a")
-        tab_fw = page.locator(".ant-tabs-tab", has_text="Future Work 前沿去伪")
+        tab_fw = page.locator(".ant-tabs-tab:visible", has_text=re.compile("未来|方向")).first
         if tab_fw.count() > 0:
-            tab_fw.first.click()
-            try:
-                page.get_by_text("提炼出的高价值开放未来方向").wait_for(timeout=10000)
-                page.wait_for_timeout(1000)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(1200)
+            tab_fw.click()
+            page.wait_for_timeout(900)
+            tab_fw.scroll_into_view_if_needed()
+            page.evaluate("() => { const sc = document.querySelector('main') || document.scrollingElement; if (sc) sc.scrollTop = Math.min(sc.scrollHeight, 520); window.scrollTo(0, 420); }")
+            page.wait_for_timeout(450)
         snap(page, 28, "b")
+        page.evaluate("() => { const sc = document.querySelector('main') || document.scrollingElement; if (sc) sc.scrollTop = 0; window.scrollTo(0, 0); }")
 
-        # ---------- 采集 Seg 29, 30, 31, 32（模块六：写作与数据 Copilot 四个子模块） ----------
-        page.get_by_role("menuitem", name="写作与数据 Copilot").click()
-        page.wait_for_timeout(1500)
-        idea_box = page.get_by_placeholder(re.compile("输入您的科研 Idea")).first
-        idea_box.fill("设计一种结合引用图谱拓扑检索与 Critic 逐句事实核查的抗幻觉科研多智能体架构")
-        page.wait_for_timeout(400)
+        # ---------- 第六幕 Seg 29~32：四大独立写作工作坊 + 3 页签审计台账回填 Seg 02_b ----------
+        nav_to(page, "论文大纲", 1500)
         snap(page, 29, "a")
-        btn_outline = page.get_by_role("button", name=re.compile("生成无幻觉论文框架"))
-        if btn_outline.count() > 0:
-            btn_outline.first.click()
-            try:
-                page.get_by_text(re.compile("已校验")).first.wait_for(timeout=60000)
-                page.wait_for_timeout(1000)
-                page.get_by_text(re.compile("已校验")).first.scroll_into_view_if_needed()
-                page.wait_for_timeout(600)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(3000)
         snap(page, 29, "b")
 
-        tab_diag = page.locator(".ant-tabs-tab", has_text="架构拓扑图")
-        if tab_diag.count() > 0:
-            tab_diag.first.click()
-            page.wait_for_timeout(800)
-        diag_box = page.get_by_placeholder(re.compile("描述需要绘制的模型")).first
-        diag_box.fill("输入PDF -> 多模态版面解析 -> 混合检索(BM25+向量) -> Planner任务规划 -> Critic核查 -> 带[E#]溯源锚点输出")
-        page.wait_for_timeout(400)
+        nav_to(page, "架构绘图", 1500)
         snap(page, 30, "a")
-        btn_diag = page.get_by_role("button", name=re.compile("生成架构拓扑图"))
-        if btn_diag.count() > 0:
-            btn_diag.first.click()
-            try:
-                page.get_by_text("可视化预览").wait_for(timeout=45000)
-                page.wait_for_timeout(1800)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(3000)
         snap(page, 30, "b")
 
-        tab_chart = page.locator(".ant-tabs-tab", has_text="数据可视化")
-        if tab_chart.count() > 0:
-            tab_chart.first.click()
-            page.wait_for_timeout(800)
+        nav_to(page, "数据图表", 1500)
+        r3d = page.locator(".ant-segmented-item:visible", has_text="3D 雷达")
+        if r3d.count() > 0:
+            r3d.first.click()
+            page.wait_for_timeout(400)
         snap(page, 31, "a")
-        btn_chart = page.get_by_role("button", name=re.compile("从下方 CSV 生成图表与图注"))
-        if btn_chart.count() > 0:
-            btn_chart.first.click()
+        gen_btn = page.get_by_role("button", name=re.compile("生成.*图表|开始生成|运行重绘"))
+        if gen_btn.count() > 0:
+            gen_btn.first.click()
             try:
-                page.get_by_text("安全沙箱渲染结果").wait_for(timeout=45000)
-                page.wait_for_timeout(1200)
-                tikz_tab = page.locator(".ant-tabs-tab", has_text="TikZ / PGFPlots")
-                if tikz_tab.count() > 0:
-                    tikz_tab.first.click()
-                    page.wait_for_timeout(600)
+                page.get_by_text(re.compile("TikZ / PGFPlots|Mermaid 图表")).first.wait_for(timeout=35000)
             except PlaywrightTimeoutError:
-                page.wait_for_timeout(3000)
+                pass
+            page.wait_for_timeout(1200)
         snap(page, 31, "b")
 
-        tab_tr = page.locator(".ant-tabs-tab", has_text="学术中译英")
-        if tab_tr.count() > 0:
-            tab_tr.first.click()
-            page.wait_for_timeout(800)
-        tr_box = page.get_by_placeholder(re.compile("粘贴中文摘要或论文章节")).first
-        tr_box.fill("针对大语言模型在长文档科学问答中的事实幻觉问题，本文提出结合版面感知解析、混合检索与逐句核查的多智能体框架。在复杂度为 $O(n^2)$ 的基准评测中取得 100% 准确率。")
-        page.wait_for_timeout(400)
-        btn_tr = page.get_by_role("button", name=re.compile("一键学术英译"))
-        if btn_tr.count() > 0:
-            btn_tr.first.click()
-            try:
-                page.get_by_role("button", name="复制英文").wait_for(timeout=45000)
-                page.wait_for_timeout(1000)
-            except PlaywrightTimeoutError:
-                page.wait_for_timeout(3000)
+        nav_to(page, "学术润色", 1500)
         snap(page, 32, "a")
         snap(page, 32, "b")
 
-        # 此时后台已有丰富真实调用记录，回填捕获顶部「Prompt 审计台账」抽屉作为 Seg 02_b 画面
-        audit_btn = page.get_by_role("button", name="Prompt 审计台账")
+        # 回填 3 页签「Prompt 审计台账」抽屉作为 Seg 02_b
+        audit_btn = page.locator("button[aria-label='调用审计']").first
         if audit_btn.count() > 0:
-            audit_btn.first.click()
+            audit_btn.click()
             page.wait_for_timeout(1200)
             exp_icon = page.locator(".ant-table-row-expand-icon").first
             if exp_icon.count() > 0:
@@ -925,11 +872,10 @@ def capture_all_ui_shots(username: str, password: str) -> None:
 
         browser.close()
 
-    # 校验全部 64 张截图完整性
     for seg in SEGMENTS:
         assert seg.shot_a and seg.shot_a.exists() and seg.shot_a.stat().st_size > 15000, f"Missing/blank {seg.shot_a}"
         assert seg.shot_b and seg.shot_b.exists() and seg.shot_b.stat().st_size > 15000, f"Missing/blank {seg.shot_b}"
-    print("[Playwright] 全部 32 个分镜共 64 张 1080p 高清实机画面校验通过！")
+    print("[Playwright] 全部 32 个分镜共 64 张 1080p 新版实机画面校验通过！")
 
 
 def _load_fonts() -> dict[str, ImageFont.FreeTypeFont]:
@@ -982,10 +928,10 @@ def make_finale_overlay_image(base_img: Image.Image, fonts: dict[str, ImageFont.
     draw.text((240, 222), "传智杯 · AI 大模型创新应用挑战赛  |  智领科研 · 意图驱动全流程科研助手", font=fonts["hero_lg"], fill=(125, 211, 252, 255))
 
     cards = [
-        ("六大核心 Agent 能力与可审计底座", "Task Planning 动态规划 · Token 级 SSE 流式 · 11 项受控工具调用 · 全链路 Prompt 审计台账 · Docker 一键复现"),
-        ("模块一 & 模块三：26 篇多模态语料与双语精读", "MinHash + 向量语义查重与 v1/v7 差异总结 · 扫描件 OCR / 541 页教材解析 · [11] 悬停预览双向跳转与双语 HTML 导出"),
-        ("模块二：三级神经重排与抗幻觉多文推理", "BM25 + 稠密向量 + gte-rerank-v2 重排 · 多文配额均衡采样 · Critic 逐句核查 · 11/11 (100%) 基准评测准确率"),
-        ("模块四 ~ 模块六：21 篇引用图谱与可视化 Copilot", "Sickle 追踪与 GitHub 开源加权 · 21 篇 77 边 PageRank 基石挖掘与前沿去伪 · 实名校验写作与 CSV 转 TikZ/Mermaid/3D 雷达图"),
+        ("六大核心 Agent 能力与安全可审计底座", "Task Planning 动态规划与缺口自修 · 12 项受控工具调用 · 5 层学术安全护栏 · 3 页签审计台账 · Docker 一键复现"),
+        ("研究专题分组 · 28 篇语料与双语精读", "4 大研究专题多视角隔离 · v1/v7 语义红绿 Diff 与 GitHub 四维复现评估 · 双向联动滚动 / 拖拽分栏 / 返回栈"),
+        ("三级神经重排与抗幻觉多文溯源推理", "BM25 + 稠密向量 + gte-rerank-v2 重排 · 多文配额均衡采样 · Critic 逐句核查 · [文档·p.X] 原文直跳零幻觉"),
+        ("多视角引用图谱 v3 与四大独立写作工作坊", "星图/泳道/星云/同心圆 4 布局与年份色 · 去伪未来方向 · 论文大纲 / 架构绘图 / CSV→TikZ·Mermaid·3D雷达 / 学术润色"),
     ]
     y = 295
     for head, body in cards:
