@@ -98,7 +98,7 @@ cd backend
 
 ## 六、在线演示、Docker 容器化部署与评审测试账号
 
-- **在线演示地址**：以大赛官网作品提交表单填报的公网访问地址为准（评审期间保持在线可用）。
+- **在线演示地址**：https://scholar-agent-52420.app.workbuddy.host/?sharecode=J6BW65ES6M （评审期间保持在线可用，免注册）
 - **评审专用测试账号**（首次启动自动初始化，免注册直接登录）：
   - 用户名：`reviewer`
   - 密码：`Scholar-Review-2026`（部署时通过环境变量 `REVIEWER_PASSWORD` 配置）
@@ -118,5 +118,7 @@ cd backend
 | 项目 | 说明 |
 |---|---|
 | 参赛形式 | 个人赛（**匿名评审版本**，不含个人姓名与院校信息） |
+| 在线演示 | https://scholar-agent-52420.app.workbuddy.host/?sharecode=J6BW65ES6M （评审账号：`reviewer` / `Scholar-Review-2026`） |
+| 作品介绍文档 | [docs/PROJECT_INTRO.md](docs/PROJECT_INTRO.md)（按国赛提交表单七项要求编写） |
 | 开源仓库 | https://github.com/liuchengfeng116-dev/scholar-agent |
 | 提交材料 | 源代码（Public 仓库）、技术文档 PDF（≤30 页）、1080p 普通话演示视频（5–8 分钟）、公网在线演示地址 |

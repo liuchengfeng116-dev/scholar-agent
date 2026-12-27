@@ -263,6 +263,7 @@
 
 ### 7.4 多形态高复现部署方案与安全防泄露保障
 - **Docker 一键可复现部署**：根目录提供多阶段构建 `Dockerfile`（Stage 1 `node:20-alpine` 编译前端静态资源；Stage 2 `python:3.12-slim` 集成 `graphviz`、中文字体与健康探针）及 `docker-compose.yml`（持久化挂载 `./data` 卷），仅需配置 `.env` 后执行 `docker compose up -d --build` 即可在任意评审机器上一键拉起完整全栈环境。
+- **在线演示地址与评审专用账号**：公网在线演示已部署于 https://scholar-agent-52420.app.workbuddy.host/?sharecode=J6BW65ES6M （免注册，评审期间保持在线可用）；评审专用测试账号为 `reviewer` / `Scholar-Review-2026`（支持通过环境变量 `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` 覆盖配置）。
 - **单端口云托管与 Ubuntu 生产级双模部署**：支持云应用平台直接以 `uvicorn app.main:app --workers 1` 单端口同源托管前端 `dist` 与 `/api`；同时在 `deploy/` 目录提供完整 `deploy.sh`、`scholar-agent.service` 与 `nginx.conf`（配置 `proxy_buffering off` 保障 Token 级 SSE 零缓冲推送、`client_max_body_size 120M` 支撑百页教材上传）。
 - **零密钥安全防线**：`.gitignore` 与 `.dockerignore` 严格隔离 `.env` 密钥与本地运行态文件，公开仓库仅保留 `.env.example` 环境变量模板与完整依赖清单，经全量 Git 提交历史扫描确认零敏感密钥泄露。
 
