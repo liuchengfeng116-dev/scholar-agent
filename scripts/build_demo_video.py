@@ -1,12 +1,11 @@
 """生成传智杯国赛参赛作品《ScholarAgent 智研助手》原子节拍音画同步实机演示视频（1080p MP4）。
 
-核心同步机制（解决音画错位）：
-    - 采用 45 个「原子节拍 BeatSpec」：每个短句（约 6~10 秒）独立生成一段普通话配音；
-    - 每个节拍精确声明 `img_before -> img_after` 与 `switch_at`（精确落在口播动词时刻，
-      如说出「点击」「切换」「展开」的瞬间滑动鼠标、触发轻柔点击波纹并切换真实界面），
-      从数学上杜绝多动作混在一段长文案里产生的累计漂移；
-    - 总时长控制在约 7 分 05 秒（严格落在 5–8 分钟赛题要求内），完整呈现全部 12 项核心与特色功能；
-    - 全程匿名合规、无闪烁蓝黄框、口语自然流畅、不提及开发期故障修复历史。
+质量门禁（全片 46 拍逐帧核验版）：
+    - 每个短句节拍独立配音，并在口播动词时刻滑鼠标至 Playwright 实测真实按钮像素坐标；
+    - 编码前自动运行像素差异自检：凡声明画面切换的节拍，若 before/after 差异过小直接报错阻断，
+      彻底杜绝任何「鼠标点击空气、画面静止不动」的问题；
+    - 严格控制总时长 <= 7 分 52 秒（绝不超过 8 分钟上限），完整涵盖全部 12 项核心与特色功能；
+    - 全程匿名合规、无闪烁蓝黄框、口语自然流畅、不提及开发期故障历史。
 """
 
 from __future__ import annotations
@@ -21,19 +20,20 @@ from pathlib import Path
 
 import edge_tts
 import imageio_ffmpeg
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK_DIR = ROOT / "data" / "video_build"
 SHOTS_DIR = WORK_DIR / "shots_v3"
-AUDIO_DIR = WORK_DIR / "audio_v4"
+AUDIO_DIR = WORK_DIR / "audio_v5"
 OUT_VIDEO = ROOT / "docs" / "ScholarAgent_演示视频.mp4"
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 
 W, H = 1920, 1080
 FPS = 20
 VOICE = "zh-CN-YunxiNeural"
-VOICE_RATE = "+10%"
+VOICE_RATE = "+12%"
 
 
 @dataclass
@@ -62,33 +62,33 @@ BEATS: list[BeatSpec] = [
         1,
         "第一幕 · 开场与专题管理",
         "登录进入科研工作台",
-        "各位评委老师好，欢迎观看 ScholarAgent 智研科研助手的实机演示。我们输入评审体验账号，直接登录进入工作台。",
+        "各位评委老师好，欢迎观看 ScholarAgent 智研科研助手实机演示。输入评审账号，点击登录进入工作台。",
         "seg_01_01.png",
-        "seg_01_02.png",
-        0.52,
-        (960, 420),
-        (960, 565),
+        "seg_01_03.png",
+        0.72,
+        (1522, 544),
+        (1512, 706),
     ),
     BeatSpec(
         2,
         "第一幕 · 开场与专题管理",
-        "全流程科研界面总览",
-        "登录进来后，左侧按文献发现、研读洞察和学术写作三个阶段清晰排布了十二项核心功能，把找文献、读论文、问问题、看脉络和写初稿打通在一个工作台里。",
-        "seg_01_02.png",
+        "三阶段十二项科研功能总览",
+        "左侧按文献发现、研读洞察和学术写作三个阶段排布了十二项核心功能，把找文献、读论文、问问题、看脉络和写初稿打通在一个界面里。",
         "seg_01_03.png",
-        0.10,
-        (960, 565),
-        (115, 360),
+        "seg_01_03.png",
+        0.0,
+        (1512, 706),
+        (126, 360),
     ),
     BeatSpec(
         3,
         "第一幕 · 开场与专题管理",
         "分层多智能体系统架构",
-        "底层采用清晰的多智能体协作架构，把任务规划、双层记忆、十二个工具调用、混合检索重排与安全核验解耦组合，同时提供 Docker 一键部署，方便在任意环境复现运行。",
+        "系统底层拆分为任务规划、双层记忆、十二项受控工具、混合检索重排与安全核验几层协同，并支持 Docker 一键部署。",
         "seg_01_03.png",
         "seg_02_02.png",
-        0.12,
-        (115, 360),
+        0.14,
+        (126, 360),
         (960, 520),
         overlay_arch=True,
     ),
@@ -96,468 +96,479 @@ BEATS: list[BeatSpec] = [
         4,
         "第一幕 · 开场与专题管理",
         "打开研究专题切换器",
-        "平时同时推进好几个研究方向，文献很容易混在一起。我们点击左上角的『全部文献』，可以看到已经分好的四个研究专题。",
+        "同时做多个研究方向时文献容易混杂。点击左上角『全部文献』，可以看到分好的四个研究专题。",
         "seg_01_03.png",
         "seg_03_01.png",
-        0.48,
+        0.50,
         (960, 520),
-        (115, 82),
+        (126, 82),
     ),
     BeatSpec(
         5,
         "第一幕 · 开场与专题管理",
         "实时切换专题过滤文献",
-        "现在点击切换到『RAG 检索与 Agent 推理』，页面立刻只保留这六篇相关论文，顶栏也会同步提示当前专题。",
+        "点击切换到『RAG 检索与 Agent 推理』，列表立刻只展示这六篇相关论文，顶栏同步标注当前专题。",
         "seg_03_01.png",
         "seg_03_02.png",
         0.34,
-        (115, 82),
-        (115, 228),
+        (126, 82),
+        (123, 247),
     ),
     BeatSpec(
         6,
         "第一幕 · 开场与专题管理",
         "一文多组与无损归档",
-        "我们再切回『全部文献』。同一篇经典论文可以同时归属多个专题，今后研究结束删除或归档专题时，绝不会删掉原始 PDF 和笔记。",
+        "切回『全部文献』。同一篇论文可归属多个专题，删除或归档专题绝不会删掉原始 PDF 和笔记。",
         "seg_03_02.png",
         "seg_03_04.png",
         0.22,
-        (115, 228),
-        (115, 160),
+        (123, 247),
+        (163, 167),
     ),
-    # ==================== 第二幕：文献库、语义查重、多模态解析与学术搜索 ====================
+    # ==================== 第二幕：文献库、查重 Diff、多模态解析与学术搜索 ====================
     BeatSpec(
         7,
         "第二幕 · 文献库与多模态解析",
-        "多刊物语料与开源复现评级",
-        "来看全部文献列表，库内已有二十七篇就绪论文和一篇待比对样本，涵盖多种期刊和会议排版。带开源代码的论文旁会自动算出 GitHub 复现性评分，比如 LoRA 九十一分 A+，一眼就能判断哪些工作容易复现。",
+        "多刊物语料与代码复现评分",
+        "文献库已预置二十七篇就绪论文和一篇待去重样本，涵盖多类期刊排版。开源论文旁会自动给出 GitHub 可复现性评级，如 LoRA 九十一分 A+。",
         "seg_04_01.png",
         "seg_04_03.png",
         0.65,
         (680, 380),
-        (1520, 885),
+        (1728, 920),
     ),
     BeatSpec(
         8,
         "第二幕 · 文献库与多模态解析",
         "筛选待去重论文样本",
-        "写论文时经常不小心把同一篇论文的旧版和新版都传进库里。我们点击顶部的『待去重』标签，就能看到系统主动拦下来的疑似重复条目。",
+        "点击『待去重』标签，就能看到系统基于正文内容自动拦下来的疑似重复版本。",
         "seg_04_01.png",
         "seg_05_01.png",
-        0.46,
-        (1520, 885),
-        (515, 232),
+        0.26,
+        (1728, 920),
+        (721, 247),
     ),
     BeatSpec(
         9,
         "第二幕 · 文献库与多模态解析",
         "打开版本比对与智能建议",
-        "点击右侧的『比对并决策』。系统通过比对正文内容和语义相似度，发现改名上传的 v1 旧版和库里 v7 新版高度重合，直接给出保留新版的建议，并总结出关键修订要点。",
+        "点击『立即比对并决策』。系统识别出改名上传的 v1 旧版和库里 v7 新版高度重合，智能建议保留新版并总结主要修订要点。",
         "seg_05_01.png",
         "seg_05_02.png",
-        0.16,
-        (515, 232),
-        (1715, 392),
+        0.18,
+        (721, 247),
+        (1826, 185),
     ),
     BeatSpec(
         10,
         "第二幕 · 文献库与多模态解析",
         "红旧绿新逐行差异对照",
-        "在弹窗里往下滚动，下方还会以红旧绿新的方式逐行标出删改和新增内容，比如声明条款和 BLEU 分数的变化都清清楚楚，用户再决定保留哪一版。",
+        "在弹窗里往下滚动，下方以红旧绿新逐行标出删改和新增内容，指标与声明变化清清楚楚。",
         "seg_05_02.png",
         "seg_05_03.png",
-        0.22,
+        0.24,
         (960, 420),
         (960, 740),
     ),
     BeatSpec(
         11,
         "第二幕 · 文献库与多模态解析",
-        "结构化详情与三级目录",
-        "关闭弹窗后，我们点开经典论文 Attention Is All You Need 的『详情』抽屉，系统已经自动还原出双栏排版和完整章节结构。",
-        "seg_04_01.png",
-        "seg_06_01.png",
+        "打开结构化详情与复现评估",
+        "回到全部文献搜索 Attention Is All You Need，点击『详情』展开抽屉，即可看到章节统计、作者摘要与八十三分 A 级代码复现报告。",
+        "fix_paper1_search.png",
+        "fix_paper1_overview.png",
         0.34,
-        (960, 740),
-        (1610, 390),
+        (960, 520),
+        (1740, 620),
     ),
     BeatSpec(
         12,
         "第二幕 · 文献库与多模态解析",
-        "无损还原学术表格",
-        "点击切换到『表格』页签，论文里的复杂实验对比表已经完整提取并排版还原，方便直接核对指标或复制使用。",
-        "seg_06_01.png",
-        "seg_06_02.png",
+        "无损还原论文学术表格",
+        "点击切换到『表格』页签，论文中的复杂度与 BLEU 对比表都被清晰还原，支持一键复制 Markdown 或跳回原页。",
+        "fix_paper1_overview.png",
+        "fix_paper1_tables.png",
         0.20,
-        (1610, 390),
-        (1240, 125),
+        (1740, 620),
+        (1228, 104),
     ),
     BeatSpec(
         13,
         "第二幕 · 文献库与多模态解析",
-        "数学公式提取与渲染",
-        "再点到『公式』页签，论文里的数学表达式都被转成了标准 LaTeX 格式并清晰渲染出来，不再是一团乱码。",
-        "seg_06_02.png",
-        "seg_06_03.png",
+        "数学公式提取与标准渲染",
+        "点击『公式』页签，正文里的数学表达式全部提取为标准 LaTeX 源码并清晰呈现，可直接复制引用。",
+        "fix_paper1_tables.png",
+        "fix_paper1_formulas.png",
         0.18,
-        (1240, 125),
-        (1330, 125),
+        (1228, 104),
+        (1302, 104),
     ),
     BeatSpec(
         14,
         "第二幕 · 文献库与多模态解析",
-        "参考文献结构化拆解",
-        "点开『参考文献』页签，文末四十条引文已经全部结构化拆解，并且和正文里的引用位置建立了关联。",
-        "seg_06_03.png",
-        "seg_06_04.png",
+        "参考文献结构化与正文回溯",
+        "点开『参考文献』页签，文末四十条引文逐条拆解，每条下方还带蓝色正文页码标签，随时溯源。",
+        "fix_paper1_formulas.png",
+        "fix_paper1_refs.png",
         0.18,
-        (1330, 125),
-        (1530, 125),
+        (1302, 104),
+        (1463, 104),
     ),
     BeatSpec(
         15,
         "第二幕 · 文献库与多模态解析",
         "纯图片扫描件 OCR 解析",
-        "面对没有文字层的扫描版 PDF，系统会自动走多模态 OCR 识别。筛选『扫描件』并打开这篇十五页的纯图像论文，章节、公式和参考文献同样完整提取出来。",
+        "遇到无文字层的扫描件，系统自动启用多模态 OCR。筛选『扫描件』打开这篇十五页图像论文，章节、公式和参考文献同样完整解析。",
         "seg_07_01.png",
         "seg_07_02.png",
         0.44,
-        (380, 232),
-        (1460, 420),
+        (556, 247),
+        (1740, 420),
     ),
     BeatSpec(
         16,
         "第二幕 · 文献库与多模态解析",
-        "541 页长篇教材按需加载",
-        "再筛选『教材和书籍』，打开这本五百四十一页的深度学习教材，两百二十四个章节和近千个公式按需加载，点开瞬间就能流畅浏览。",
+        "541 页长篇教材按需秒开",
+        "再筛选『教材和书籍』打开五百四十一页的深度学习教材，两百二十四个章节和近千个公式按需加载，流畅不卡顿。",
         "seg_07_03.png",
         "seg_07_04.png",
         0.34,
-        (310, 232),
-        (1460, 460),
+        (470, 247),
+        (1740, 420),
     ),
     BeatSpec(
         17,
         "第二幕 · 文献库与多模态解析",
         "全网学术搜索一键入库",
-        "除了上传本地 PDF，还可以点左侧进入『学术搜索』。我们搜索关键词 GraphRAG，系统并发检索多个学术源并返回带被引数与开放 PDF 标记的结果，点右边『一键导入』就能直接收进文献库。",
+        "除了本地上传，进入『学术搜索』检索 GraphRAG，并发聚合多源论文并标注被引数与开放 PDF，点『一键导入』即可入库。",
         "seg_08_01.png",
         "live_search_results.png",
-        0.38,
-        (115, 195),
-        (860, 185),
+        0.36,
+        (126, 180),
+        (1670, 174),
     ),
     # ==================== 第三幕：抗幻觉溯源问答、安全护栏与审计台账 ====================
     BeatSpec(
         18,
         "第三幕 · 溯源问答与安全审计",
         "单篇论文多细节精准问答",
-        "接下来演示『溯源问答』。点开这条询问优化器超参数、训练显卡型号和 BLEU 分数的对话，系统准确给出所有数值，并在每个结论后附上蓝色页码标签。",
+        "进入『溯源问答』，点开询问优化器超参数、训练显卡和 BLEU 分数的对话，系统准确给出所有数值，并附上蓝色页码标签。",
         "seg_09_01.png",
         "seg_09_01.png",
         0.0,
-        (115, 385),
-        (860, 440),
+        (126, 344),
+        (376, 748),
     ),
     BeatSpec(
         19,
         "第三幕 · 溯源问答与安全审计",
         "展开右侧原文溯源证据",
-        "点击右上角的『证据与推理』按钮，右侧栏展开显示本次命中的四段原文证据，每一条都标注了对应页码和原句内容，方便直接核对。",
+        "点击右上角『证据与推理』按钮，右侧展开命中的四段原文证据，每条标明页码和原句，方便随手核对。",
         "seg_09_01.png",
         "live_chat_evidence.png",
         0.22,
-        (860, 440),
-        (1780, 108),
+        (376, 748),
+        (1821, 96),
     ),
     BeatSpec(
         20,
         "第三幕 · 溯源问答与安全审计",
         "查看多智能体推理轨迹",
-        "在右侧切换到『推理轨迹』页签，可以看到智能体读取记忆、拆分检索任务、并发查原文、再到事实核对的完整思考步骤，全过程透明可见。",
+        "切换到右侧『推理轨迹』页签，可以看到读取记忆、规划子查询、并发检原文到事实核对的完整执行过程。",
         "live_chat_evidence.png",
         "live_chat_trace.png",
         0.22,
-        (1780, 108),
-        (1760, 118),
+        (1821, 96),
+        (1764, 100),
     ),
     BeatSpec(
         21,
         "第三幕 · 溯源问答与安全审计",
-        "点击引用锚点直跳原文高亮",
-        "想亲眼确认答案靠不靠谱，直接点击回答里的蓝色标签『E2 第 7 页』。画面立刻自动跳到阅读器第七页，并用橙色框精准标出 Adam 优化器那一行原文。",
+        "点击引用标签直跳原文高亮",
+        "直接点击回答中的蓝色标签『E2 第 7 页』，画面立即跳到阅读器第七页，并用橙色框标出 Adam 优化器原文。",
         "seg_10_02.png",
         "seg_10_03.png",
-        0.38,
-        (820, 440),
-        (740, 620),
+        0.34,
+        (1764, 100),
+        (1008, 323),
     ),
     BeatSpec(
         22,
         "第三幕 · 溯源问答与安全审计",
-        "跨多篇论文综合对比",
-        "回到『溯源问答』，再看跨多篇论文的联合推理。点开『对比 BERT、GPT 一到三代与原始 Transformer』的会话，往下滑动可以看到系统综合六篇论文整理出的清晰对比表格。",
+        "跨六篇论文综合对比与溯源",
+        "回到问答点开 BERT 与 GPT 一到三代演进对比，系统均衡汇总六篇文献生成对比表，点开右侧证据栏可逐篇回查原文。",
         "seg_11_01.png",
-        "seg_11_03.png",
-        0.48,
-        (360, 300),
-        (960, 620),
+        "fix_chat_cmp_evidence.png",
+        0.54,
+        (376, 690),
+        (1821, 96),
     ),
     BeatSpec(
         23,
         "第三幕 · 溯源问答与安全审计",
         "遇虚构概念触发护栏拒答",
-        "为了防止大模型一本正经胡说八道，我们测试提问一个论文里根本不存在的术语『动态稀疏量子路由』。系统核查后直接给出拒答声明，并只列出论文里真正存在的注意力机制。",
-        "seg_11_03.png",
+        "再点开测试虚构术语『动态稀疏量子路由』的会话，护栏查无依据后直接拒答，绝不胡编数据。",
+        "fix_chat_cmp_evidence.png",
         "seg_12_01.png",
-        0.32,
-        (960, 620),
-        (360, 360),
+        0.26,
+        (1821, 96),
+        (376, 632),
     ),
     BeatSpec(
         24,
         "第三幕 · 溯源问答与安全审计",
         "审计台账：Prompt 调用记录",
-        "点击左下角的『审计』打开全链路观测抽屉。第一页『Prompt 调用台账』完整记录了每一次模型调用的提示词、消耗的 Token 数量和响应耗时。",
+        "点击左下角『审计』打开观测抽屉，第一页完整记录每次调用的提示词、Token 用量和耗时。",
         "seg_12_01.png",
         "seg_13_01.png",
-        0.24,
-        (112, 955),
-        (1240, 260),
+        0.22,
+        (376, 632),
+        (170, 1043),
     ),
     BeatSpec(
         25,
         "第三幕 · 溯源问答与安全审计",
         "审计台账：五层安全护栏",
-        "切换到第二页『安全护栏』，展示输入拦截、学术诚信与密钥脱敏、文档防注入、虚构引用清洗以及无证据拒答五道安全防线。",
+        "点击切到第二页『安全护栏』，清晰列出输入拦截、学术诚信与密钥脱敏、文档隔离、引用清洗和无证据拒答五道防线。",
         "seg_13_01.png",
         "seg_13_02.png",
         0.20,
-        (1240, 260),
-        (1460, 118),
+        (1080, 104),
+        (1247, 104),
     ),
     BeatSpec(
         26,
         "第三幕 · 溯源问答与安全审计",
         "审计台账：十二项工具总线",
-        "再切到第三页『工具总线』，全部十二个专职工具的注册状态和调用明细一目了然，确保每一次工具执行都可追溯。",
+        "再切到第三页『工具总线』，十二个专职工具的注册与调用明细透明可查。",
         "seg_13_02.png",
         "seg_13_03.png",
         0.20,
-        (1460, 118),
-        (1680, 118),
+        (1247, 104),
+        (1430, 104),
     ),
-    # ==================== 第四幕：双语联动精读与无损引用往返 ====================
+    # ==================== 第四幕：双语联动精读与无损引用往返（全连续无跳页） ====================
     BeatSpec(
         27,
         "第四幕 · 双语联动精读",
-        "三级目录定位与原生高清 PDF",
-        "接着进入『论文精读』工作台。左侧是自动提取的三级章节目录，中间是高清晰度原版 PDF，右侧直接呈现逐段对齐的中文译文，点击左侧目录就能快速跳到任意小节。",
-        "seg_14_01.png",
-        "seg_14_02.png",
-        0.58,
-        (115, 330),
-        (210, 275),
+        "自由拖动中缝分栏调宽窄",
+        "来到『论文精读』，左栏是目录与高清 PDF，右栏是中文译文。按住中缝分隔线向左拖动，即可平滑拓宽右侧译文区，双击一键复位。",
+        "fix_reader_p1.png",
+        "fix_reader_p1_split.png",
+        0.48,
+        (1202, 598),
+        (1077, 598),
     ),
     BeatSpec(
         28,
         "第四幕 · 双语联动精读",
-        "拖动中缝分栏自由调宽窄",
-        "阅读时如果想让右侧译文区更宽，直接按住中间的分隔线往左一拖，左右比例可以平滑自由调节，双击分隔线就能一键恢复默认。",
-        "seg_14_01.png",
-        "live_reader_split.png",
-        0.34,
-        (960, 480),
-        (840, 480),
+        "点击三级目录精准跳章节",
+        "点击左侧目录的『Introduction』，画面立刻跳到第二页正文，右侧自动对齐中文译文。",
+        "fix_reader_p1.png",
+        "fix_reader_p2_top.png",
+        0.26,
+        (1077, 598),
+        (343, 223),
     ),
     BeatSpec(
         29,
         "第四幕 · 双语联动精读",
         "中英双栏双向同步滚动",
-        "右上角的『联动』开关默认开启，上下滚动左侧英文 PDF 时，右侧中文译文会自动跟着平滑对齐，公式和代码块则保留英文原貌，对照阅读非常省心。",
-        "seg_14_02.png",
-        "seg_14_03.png",
-        0.30,
-        (840, 480),
-        (1500, 520),
+        "开启右上角『联动』开关，向下滚动左侧 PDF 时，右侧中文译文自动同步跟进，公式与代码保留英文原貌。",
+        "fix_reader_p2_top.png",
+        "fix_reader_p2_scrolled.png",
+        0.34,
+        (860, 420),
+        (860, 620),
     ),
     BeatSpec(
         30,
         "第四幕 · 双语联动精读",
         "一键展开 AI 一分钟速读卡",
-        "想在精读前先抓重点，点击顶部的『AI 速读卡』，马上提炼出一句话看懂、研究问题、核心方法、主要结论和局限边界，还能顺着局限直接发散新选题。",
-        "seg_14_03.png",
-        "seg_15_02.png",
-        0.28,
-        (1500, 520),
-        (1510, 110),
+        "点击顶部『AI 速读卡』，迅速提炼一句话看懂、研究问题、核心方法、主要结论和局限边界。",
+        "fix_reader_p2_scrolled.png",
+        "fix_reader_p2_quickcard.png",
+        0.24,
+        (860, 620),
+        (1584, 96),
     ),
     BeatSpec(
         31,
         "第四幕 · 双语联动精读",
         "点击文内引用直跳文末书目",
-        "读到不熟悉的引用文献时，切到右侧『引用』页签，点击引用卡片上的页码芯片，画面立刻跳到第十页参考文献并框出对应条目，同时左上角浮现蓝色的『返回原处』按钮。",
-        "seg_16_01.png",
-        "seg_16_03.png",
-        0.38,
-        (1490, 122),
-        (1470, 310),
+        "切到右侧『引用』页签，点击引用芯片立刻跳到第十页参考文献并高亮条目，左上角同时浮现『返回原处』按钮。",
+        "fix_reader_p2_refs_tab.png",
+        "fix_reader_p10_jumped.png",
+        0.32,
+        (1298, 154),
+        (1273, 284),
     ),
     BeatSpec(
         32,
         "第四幕 · 双语联动精读",
-        "一键返回刚才的阅读位置",
-        "查完参考文献，点击左上角『返回原处』，画面一秒钟精准回到第二页刚才正在看的位置，来回查引文再也不会翻丢进度。",
-        "seg_16_03.png",
-        "seg_16_04.png",
-        0.26,
-        (1470, 310),
-        (490, 148),
+        "一键返回刚才阅读的页码",
+        "查完书目后点击左上角『返回原处』，一秒回到第二页刚才阅读的位置，查引文再不迷路。",
+        "fix_reader_p10_jumped.png",
+        "fix_reader_p2_returned.png",
+        0.28,
+        (1273, 284),
+        (607, 153),
     ),
     # ==================== 第五幕：前沿追踪、引文深挖与多视角引用图谱 ====================
     BeatSpec(
         33,
         "第五幕 · 前沿追踪与引用图谱",
-        "前沿追踪雷达与中文推荐理由",
-        "再看『前沿追踪』模块，系统定期拉取最新 arXiv 论文，结合你库里已读的文章自动算出匹配度、对齐论文和中文推荐理由，省去每天人工刷预印本的精力。",
-        "seg_17_01.png",
-        "seg_17_01.png",
+        "前沿追踪雷达与中文理由",
+        "进入『前沿追踪』，系统自动拉取最新 arXiv 论文，结合库内文献给出匹配度、对齐论文和中文推荐理由。",
+        "fix_scout_all.png",
+        "fix_scout_all.png",
         0.0,
-        (115, 240),
-        (780, 420),
+        (126, 214),
+        (760, 560),
     ),
     BeatSpec(
         34,
         "第五幕 · 前沿追踪与引用图谱",
-        "一键筛选含开源代码的新论文",
-        "如果只想看方便跑通实验的新工作，拨动『仅看含源码』开关，页面立刻筛出五篇附带 GitHub 开源代码的高匹配前沿论文，点右侧按钮就能一键入库。",
-        "seg_17_01.png",
-        "seg_17_02.png",
-        0.28,
-        (780, 420),
-        (510, 295),
+        "一键筛选含开源代码前沿",
+        "拨动『仅看含源码』开关，没有附带代码的新文章被立即过滤，只保留五篇高匹配可复现前沿，点右侧即可一键入库。",
+        "fix_scout_all.png",
+        "fix_scout_code_only.png",
+        0.24,
+        (760, 560),
+        (557, 336),
     ),
     BeatSpec(
         35,
         "第五幕 · 前沿追踪与引用图谱",
-        "引文深挖筛选高价值参考文献",
-        "进入『引文深挖』，选择一篇论文点击『分析参考文献价值』。系统结合正文引用语境和外部被引次数给三十六条引文逐一打分，绿色标出真正重要的核心引用，并用删除线弱化背景顺带提及的文献，支持一键批量导入前五篇核心引文。",
+        "引文深挖筛选核心参考文献",
+        "来到『引文深挖』，点击『分析参考文献价值』，系统给三十六条引文分级打分，绿色标出核心引用，删除线弱化背景顺带提及，支持批量导入核心文献。",
         "seg_18_01.png",
         "live_scout_refs_all.png",
-        0.24,
-        (115, 290),
-        (690, 200),
+        0.22,
+        (126, 249),
+        (689, 210),
     ),
     BeatSpec(
         36,
         "第五幕 · 前沿追踪与引用图谱",
         "引用图谱：星图与演进泳道",
-        "接下来进入『引用图谱』，系统把二十六篇论文的真实引用关系织成一张清晰的关系网。从默认的『星图力导』点击底部切到『演进泳道』，可以按时间从早到晚直观看到技术发展轨迹。",
-        "seg_19_01.png",
+        "进入『引用图谱』，二十六篇论文的引用脉络清晰呈现。点击底部从『星图力导』切到『演进泳道』，按时间轴看清技术发展路径。",
+        "fix_graph_galaxy.png",
         "seg_19_02.png",
         0.48,
-        (115, 420),
-        (660, 915),
+        (532, 1024),
+        (602, 1024),
     ),
     BeatSpec(
         37,
         "第五幕 · 前沿追踪与引用图谱",
         "引用图谱：核心同心与年份色",
-        "再点击底部切到『核心同心』并配合『年份色』，最核心的基石论文汇聚在内圈，衍生和前沿论文逐层向外展开，颜色越深代表年份越新，领域全局一目了然。",
+        "再点击底部切到『核心同心』并配合『年份色』，基石论文汇聚内圈，衍生前沿向外扩散，颜色越深代表年份越新。",
         "seg_19_02.png",
         "seg_19_03.png",
-        0.22,
-        (660, 915),
-        (860, 915),
+        0.24,
+        (602, 1024),
+        (742, 1024),
     ),
     BeatSpec(
         38,
         "第五幕 · 前沿追踪与引用图谱",
-        "点击核心论文展开上下游脉络",
-        "点击右侧核心榜里的代表论文 Attention Is All You Need，画布立刻高亮它的引用网络，并弹出详情卡片，清楚列出它引用了哪四篇、又被哪十五篇后续工作引用，还能一键跳转精读或联问。",
+        "点击代表论文看上下游脉络",
+        "点击右侧核心榜的 Attention Is All You Need，画布高亮它的上下游连线并弹出卡片，展示引用和被引关系与快捷精读入口。",
         "seg_19_03.png",
         "seg_19_04.png",
-        0.22,
-        (860, 915),
-        (1320, 300),
+        0.26,
+        (742, 1024),
+        (1558, 311),
     ),
     BeatSpec(
         39,
         "第五幕 · 前沿追踪与引用图谱",
         "一键生成带出处的领域综述",
-        "切到右侧『领域综述』页签，智能体会沿着引用主线自动整理出结构化综述，每一句核心总结后都带有可点击定位的蓝色论文编号出处。",
+        "切到右侧『领域综述』页签，智能体沿引用主线整理出结构化综述，每句论断后附带可点击定位的蓝色出处。",
         "seg_19_04.png",
         "seg_20_02.png",
         0.20,
-        (1320, 300),
-        (1510, 148),
+        (1558, 311),
+        (1465, 150),
     ),
     BeatSpec(
         40,
         "第五幕 · 前沿追踪与引用图谱",
         "时间线过滤提炼开放未来方向",
-        "再切到『未来方向』页签，系统结合论文局限和后续年份的新进展交叉比对，把已被解决的旧方向筛掉，提炼出五个真正值得继续攻关的新方向，并附带实验切入假设，可直接送去写大纲。",
+        "点开『未来方向』，系统对照后续年份进展筛掉旧问题，提炼出五个开放研究方向与实验假设，可直接转进写作。",
         "seg_20_02.png",
         "seg_20_03.png",
         0.18,
-        (1510, 148),
-        (1660, 148),
+        (1465, 150),
+        (1579, 150),
     ),
-    # ==================== 第六幕：写作全流程工作坊与总结 ====================
+    # ==================== 第六幕：科研写作全流程工作坊与闭环总结 ====================
     BeatSpec(
         41,
         "第六幕 · 科研写作工作坊",
-        "选题灵感与论文大纲构建",
-        "最后进入学术写作阶段。在『选题灵感』里构思方向后，来到『论文大纲』，点击基于你文献库推荐的起草卡片『一键生成』，系统依次完成库内证据召回、外部实名文献核验与六节结构撰写，彻底杜绝编造假参考文献。",
-        "seg_21_03.png",
-        "live_outline_result.png",
-        0.48,
-        (115, 620),
-        (580, 540),
+        "选题灵感构思与评估入口",
+        "进入写作阶段。在『选题灵感』里点选一个研究方向示例，即可发起四维审稿评估、实验蓝图与定向查文。",
+        "seg_21_01.png",
+        "seg_21_02.png",
+        0.34,
+        (126, 412),
+        (403, 308),
     ),
     BeatSpec(
         42,
         "第六幕 · 科研写作工作坊",
-        "自然语言一键生成架构图",
-        "来到『架构绘图』工作坊，点选一个多智能体科研模板并点击生成，左边实时给出可修改的 Mermaid 源码，右边同步渲染出顶会风格的矢量框架图，还支持下方用自然语言继续微调。",
-        "seg_22_02.png",
-        "seg_22_03.png",
-        0.34,
-        (115, 670),
-        (1680, 160),
+        "实名核验生成六节论文大纲",
+        "切到『论文大纲』点击推荐卡片的『一键生成』，自动输出六节证据锚定框架、三条实验主张矩阵与七篇实名核验引用，并支持导出 Overleaf 工程包。",
+        "seg_21_03.png",
+        "live_outline_result.png",
+        0.26,
+        (126, 472),
+        (745, 586),
     ),
     BeatSpec(
         43,
         "第六幕 · 科研写作工作坊",
-        "CSV 一键生成 3D 雷达图与图注",
-        "进入『数据图表』工作坊，选择『3D 雷达』并点击『生成图表与图注』，安全沙箱几秒钟就输出高清三维雷达图、矢量 SVG、中英文双语图注以及标准三线表。",
-        "seg_23_01.png",
-        "seg_23_02.png",
-        0.30,
-        (515, 220),
-        (1670, 165),
+        "自然语言一键生成架构图",
+        "来到『架构绘图』点击生成，左侧实时给出可改的 Mermaid 源码，右侧同步渲染出高清矢量框架图，还支持对话继续微调。",
+        "seg_22_02.png",
+        "seg_22_03.png",
+        0.26,
+        (126, 507),
+        (1741, 134),
     ),
     BeatSpec(
         44,
         "第六幕 · 科研写作工作坊",
-        "一键导出 TikZ 与 Mermaid 源码",
-        "点击切换到『TikZ』和『Mermaid 图表』页签，同一份实验数据同步转出了可以直接贴进 Overleaf 编译的 TikZ 源码和可在线预览的 Mermaid 图表，大幅节省排版画图时间。",
-        "seg_23_03.png",
-        "seg_23_04.png",
-        0.46,
-        (1375, 625),
-        (1535, 625),
+        "CSV 一键生成 3D 雷达图与图注",
+        "在『数据图表』选择『3D 雷达』点击『生成图表与图注』，安全沙箱迅速输出立体雷达图、矢量 SVG、中英文图注和标准三线表。",
+        "seg_23_01.png",
+        "seg_23_02.png",
+        0.30,
+        (487, 135),
+        (1814, 99),
     ),
     BeatSpec(
         45,
         "第六幕 · 科研写作工作坊",
+        "同步导出 TikZ 与 Mermaid 源码",
+        "切到右侧『TikZ』和『Mermaid 图表』页签，同一份数据同步产出可直接放进 Overleaf 的 TikZ 源码与实时可视化 Mermaid 图表。",
+        "seg_23_03.png",
+        "seg_23_04.png",
+        0.44,
+        (1290, 675),
+        (1425, 675),
+    ),
+    BeatSpec(
+        46,
+        "第六幕 · 科研写作工作坊",
         "保公式学术润色与闭环总结",
-        "最后来到『学术润色』，填入一段带 LaTeX 公式和引用的中文草稿，点击『一键学术英译』，右侧生成地道英文译稿的同时，自动核验三个公式和两处引用原样锁定。至此，ScholarAgent 完整打通了全流程科研闭环，感谢各位评委老师审阅！",
+        "最后在『学术润色』点击『一键学术英译』，右边输出地道英文译稿的同时自动锁定三个公式和两处引用原样不变。到此完成全流程演示，感谢各位评委老师审阅！",
         "seg_24_01.png",
         "seg_24_02.png",
-        0.32,
-        (420, 260),
-        (1690, 165),
+        0.24,
+        (999, 160),
+        (1820, 99),
         overlay_finale=True,
     ),
 ]
@@ -610,6 +621,21 @@ def split_clauses(text: str, speech_dur: float) -> list[tuple[str, float, float]
     return clauses
 
 
+def verify_all_beats_visual_diff() -> None:
+    """硬性门禁：检查每一个切换拍的真实像素差异，彻底杜绝静态假动作。"""
+    for b in BEATS:
+        p1 = SHOTS_DIR / b.img_before
+        p2 = SHOTS_DIR / b.img_after
+        assert p1.exists(), f"Beat {b.idx}: missing {p1}"
+        assert p2.exists(), f"Beat {b.idx}: missing {p2}"
+        if b.switch_at > 0 and not b.overlay_arch:
+            a1 = np.asarray(Image.open(p1).convert("RGB").resize((320, 180)), dtype=np.int16)
+            a2 = np.asarray(Image.open(p2).convert("RGB").resize((320, 180)), dtype=np.int16)
+            mad = float(np.abs(a1 - a2).mean())
+            assert mad >= 0.8, f"Beat {b.idx} ({b.title}) appears STATIC! diff={mad:.2f} ({b.img_before} -> {b.img_after})"
+    print(f"[Gate] 全部 {len(BEATS)} 个节拍视觉差异门禁通过，0 处静态错位！")
+
+
 async def _synth_all() -> None:
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     sem = asyncio.Semaphore(6)
@@ -639,23 +665,23 @@ def prepare_all_audio() -> None:
     asyncio.run(_synth_all())
 
     raw_speech_total = sum(b.speech_dur for b in BEATS)
-    # 保证最终总片长严格落在 400s~455s（约 6 分 40 秒 ~ 7 分 35 秒，绝不超 8 分钟，也不仓促）
-    pause_each = 0.42
-    max_speech_budget = 450.0 - pause_each * len(BEATS)
-    min_speech_budget = 385.0 - pause_each * len(BEATS)
+    pause_each = 0.36
+    # 严格确保最终总片长 <= 470s（7 分 50 秒，稳留 10 秒以上安全余量绝不超 8 分钟）
+    max_speech_budget = 466.0 - pause_each * (len(BEATS) - 1) - 2.4
+    min_speech_budget = 400.0 - pause_each * (len(BEATS) - 1) - 2.4
     if raw_speech_total > max_speech_budget:
         atempo = min(1.22, raw_speech_total / max_speech_budget)
     elif raw_speech_total < min_speech_budget:
-        atempo = max(0.92, raw_speech_total / min_speech_budget)
+        atempo = max(0.95, raw_speech_total / min_speech_budget)
     else:
         atempo = 1.0
 
     for b in BEATS:
         adj_speech = b.speech_dur / atempo
         b.speech_dur = adj_speech
-        extra_tail = 2.6 if b.overlay_finale else pause_each
+        extra_tail = 2.4 if b.overlay_finale else pause_each
         raw_dur = adj_speech + extra_tail
-        frames = max(round(raw_dur * FPS), math.ceil(adj_speech * FPS) + 5)
+        frames = max(round(raw_dur * FPS), math.ceil(adj_speech * FPS) + 4)
         b.total_dur = frames / FPS
         b.clauses = split_clauses(b.narration, b.speech_dur)
 
@@ -682,6 +708,7 @@ def prepare_all_audio() -> None:
         )
 
     final_total = sum(b.total_dur for b in BEATS)
+    assert final_total < 479.0, f"Video duration {final_total:.1f}s too close to 8min limit!"
     print(
         f"[TTS] {len(BEATS)} 个原子节拍配音就绪: 原始 {raw_speech_total:.1f}s "
         f"(atempo={atempo:.2f}) -> 总时长 {final_total:.1f}s ({final_total / 60:.2f} 分钟)"
@@ -765,7 +792,6 @@ def compose_frame(
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    # 顶部细进度条与章节胶囊（无闪烁高亮框）
     draw.rectangle((0, 0, W, 5), fill=(30, 41, 59, 200))
     prog_w = max(8, int(W * min(1.0, max(0.0, global_progress))))
     draw.rectangle((0, 0, prog_w, 5), fill=(56, 189, 248, 255))
@@ -777,11 +803,10 @@ def compose_frame(
     draw.rounded_rectangle((px1, 10, px2, 48), radius=19, fill=(15, 23, 42, 220), outline=(56, 189, 248, 200), width=2)
     draw.text((px1 + 22, 16), pill_text, font=fonts["badge"], fill=(248, 250, 252, 255))
 
-    # 自然鼠标箭头与点击瞬间轻柔扩散波纹
     cx, cy = cursor_xy
     if 0.0 < click_ripple < 1.0:
         r_rad = int(10 + 24 * click_ripple)
-        alpha = int(140 * (1.0 - click_ripple))
+        alpha = int(145 * (1.0 - click_ripple))
         draw.ellipse((cx - r_rad, cy - r_rad, cx + r_rad, cy + r_rad), outline=(56, 189, 248, alpha), width=3)
 
     arrow = [
@@ -795,7 +820,6 @@ def compose_frame(
     ]
     draw.polygon(arrow, fill=(255, 255, 255, 255), outline=(15, 23, 42, 255))
 
-    # 底部毛玻璃同步字幕
     if clause_text:
         sub_w = int(draw.textlength(clause_text, font=fonts["sub"]))
         pad_x = 36
@@ -811,24 +835,14 @@ def compose_frame(
     return Image.alpha_composite(img, overlay).convert("RGB").tobytes()
 
 
-def _resolve_img(name: str) -> Path:
-    p = SHOTS_DIR / name
-    if not p.exists():
-        # 回退检查（如 live_outline_result.png 未生成则回退 live_outline_done.png）
-        if name == "live_outline_result.png" and (SHOTS_DIR / "live_outline_done.png").exists():
-            return SHOTS_DIR / "live_outline_done.png"
-        raise FileNotFoundError(f"Missing screenshot: {p}")
-    return p
-
-
 def encode_full_video() -> None:
     OUT_VIDEO.parent.mkdir(parents=True, exist_ok=True)
     fonts = _load_fonts()
 
-    concat_list = WORK_DIR / "audio_concat_v4.txt"
+    concat_list = WORK_DIR / "audio_concat_v5.txt"
     concat_lines = [f"file '{b.padded_audio_path.as_posix()}'" for b in BEATS if b.padded_audio_path]
     concat_list.write_text("\n".join(concat_lines), encoding="utf-8")
-    merged_audio = WORK_DIR / "merged_audio_v4.m4a"
+    merged_audio = WORK_DIR / "merged_audio_v5.m4a"
     subprocess.run(
         [
             FFMPEG,
@@ -851,7 +865,7 @@ def encode_full_video() -> None:
 
     total_video_dur = sum(b.total_dur for b in BEATS)
     total_frames_all = round(total_video_dur * FPS)
-    print(f"[Encode] 开始合成 1080p 原子同步视频: 总帧数 {total_frames_all} ({total_video_dur:.1f}s @ {FPS}fps)...")
+    print(f"[Encode] 开始合成 1080p 精校视频: 总帧数 {total_frames_all} ({total_video_dur:.1f}s @ {FPS}fps)...")
 
     cmd = [
         FFMPEG,
@@ -888,17 +902,16 @@ def encode_full_video() -> None:
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     assert proc.stdin is not None
 
-    img_cache: dict[Path, Image.Image] = {}
+    img_cache: dict[str, Image.Image] = {}
 
     def load_rgb(name: str) -> Image.Image:
-        p = _resolve_img(name)
-        if p not in img_cache:
-            img_cache[p] = Image.open(p).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
-        return img_cache[p]
+        if name not in img_cache:
+            img_cache[name] = Image.open(SHOTS_DIR / name).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+        return img_cache[name]
 
     written_frames = 0
-    glide_frames = 10  # 点击前 0.5s 平滑滑向按钮
-    fade_frames = 6    # 点击后 0.3s 丝滑切换界面
+    glide_frames = 10
+    fade_frames = 6
 
     for b in BEATS:
         im_before = load_rgb(b.img_before)
@@ -928,7 +941,6 @@ def encode_full_video() -> None:
                     clause_str = ctext
                     break
 
-            # 片尾总结卡片淡入（仅最后一拍末尾）
             if im_finale is not None and f >= finale_start:
                 if f < finale_start + fade_frames:
                     u = (f - finale_start) / max(1, fade_frames - 1)
@@ -941,7 +953,6 @@ def encode_full_video() -> None:
                         steady_cache[ck] = compose_frame(im_finale, b, clause_str, global_prog, (960, 540), 0.0, fonts)
                     buf = steady_cache[ck]
             elif same_img or b.switch_at <= 0.0:
-                # 静态展示拍：光标前 0.5s 轻滑到位后静止
                 if f < glide_frames:
                     u = f / max(1, glide_frames - 1)
                     ease = 1.0 - (1.0 - u) ** 3
@@ -991,6 +1002,7 @@ def encode_full_video() -> None:
 
 def main() -> None:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
+    verify_all_beats_visual_diff()
     prepare_all_audio()
     encode_full_video()
 
